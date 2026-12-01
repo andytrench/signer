@@ -74,6 +74,9 @@ class Evidence:
     static: list[Cluster]  # label STATIC: go on to stage 4
     excluded: list[Cluster]  # every other cluster, with its label as the reason
     faces: list[FacePatch] = field(default_factory=list)
+    # per point: held out of template fitting for AC-A1..A3 (D-011); fit and complete
+    # stages must ignore these points; waterfall uses them only to decide that a cell exists
+    holdout: np.ndarray | None = None
     density_overhead: float | None = None  # returns per m^2 in the overhead band over the envelope
     flags: list[str] = field(default_factory=list)
 
