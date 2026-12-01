@@ -80,5 +80,5 @@ class Evidence:
     def exclusions(self) -> list[Exclusion]:
         out = []
         for c in self.excluded:
-            out.append(Exclusion(c.id, LABEL_REASON.get(c.label, "noise"), int(len(c.index)), c.centroid, c.bbox))
+            out.append(Exclusion(c.id, LABEL_REASON.get(c.label, "noise"), len(c.index), c.centroid, c.bbox))
         return sorted(out, key=lambda e: e.id)

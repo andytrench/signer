@@ -83,7 +83,7 @@ _NAMES = {**{n: getattr(schema, n) for n in dir(schema)}, "Frame": Frame, "Prove
 
 def _build(tp: Any, value: Any) -> Any:
     if isinstance(tp, str):
-        tp = eval(tp, _NAMES)  # noqa: S307 - annotation strings from our own schema
+        tp = eval(tp, _NAMES)
     if value is None:
         return None
     origin = typing.get_origin(tp)

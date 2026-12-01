@@ -65,4 +65,4 @@ class Mesh:
 
     @property
     def triangles(self) -> int:
-        return int(len(self.faces))
+        return len(self.faces)

@@ -276,7 +276,6 @@ def _sample_strip(k: int, rng: np.random.Generator, prisms, density: float, tree
     D /= t_ground[:, None]
     t, kk = _cast(prisms, src, D, t_ground)
 
-    recs = []  # (ray, t, intensity, class, return_number, number_of_returns)
     hit = kk >= 0
     inten = np.where(np.abs(o) <= HALF_WIDTH, rng.normal(25, 4, n), rng.normal(40, 6, n))
     ground_only = ~hit

@@ -331,8 +331,7 @@ def consistent_supports(st: Structure) -> None:
         su.top_z = span_bottom(sp)
         if sp.kind == "truss" and su.legs == 2:
             su.leg_spacing = sp.width - sp.node
-        if su.size > sp.node:
-            su.size = sp.node
+        su.size = min(su.size, sp.node)
 
 
 # ----------------------------------------------------------------- convex overlap

@@ -29,7 +29,7 @@ class PointSet:
             setattr(self, f.name, a)
 
     def __len__(self) -> int:
-        return int(len(self.x))
+        return len(self.x)
 
     def take(self, mask_or_index) -> PointSet:
         return PointSet(**{f.name: getattr(self, f.name)[mask_or_index] for f in fields(self)})
