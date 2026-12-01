@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import itertools
 import math
+from collections import Counter
 from dataclasses import dataclass
 from functools import lru_cache
 
@@ -187,6 +188,8 @@ def waterfall_meshes(obj: WaterfallObject, structure: Structure, fills: list[Fil
     first = np.unique(flat[flat > 0], return_index=True)[1]
     order = np.argsort(np.flatnonzero(flat > 0)[first], kind="stable")
     prov = obj.prov or element_provenance(structure, obj.id)
+    reasons = Counter(f.reason for f in vox.fills)
+    flags = [f"FR-SG-7:filled_{r}={n}" for r, n in sorted(reasons.items())]
     c, s = math.cos(obj.heading), math.sin(obj.heading)
     axes = np.array([[c, s, 0.0], [-s, c, 0.0], [0.0, 0.0, 1.0]])
     out = []
@@ -223,5 +226,6 @@ def waterfall_meshes(obj: WaterfallObject, structure: Structure, fills: list[Fil
             normals=normals,
             uv0=uv0,
             uv1=uv1,
+            flags=list(flags),
         ))
     return out

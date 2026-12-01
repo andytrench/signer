@@ -39,8 +39,8 @@ def structure_meshes(st: Structure) -> list[Mesh]:
 
 def envelope_mesh(st: Structure, meshes: list[Mesh]) -> Mesh:
     """Level 3 (FR-AS-1): the box in the structure frame bounding every level 0 mesh, so it never shrinks
-    the occupied volume and its bottom is the lowest part bottom. Layer and material are those of the
-    structure's parts (lowest layer, most frequent material)."""
+    the occupied volume and its bottom is the lowest part bottom. Layer S0 (whole structure); material is
+    the structure's most frequent part material."""
     v = np.vstack([m.vertices for m in meshes])
     u, w = st.placement.to_local(v[:, 0], v[:, 1])
     lo = np.array([u.min(), w.min(), v[:, 2].min()])
@@ -48,7 +48,7 @@ def envelope_mesh(st: Structure, meshes: list[Mesh]) -> Mesh:
     mid = (lo + hi) / 2
     _, U, V, Z = P.frame_axes(st.placement)
     centre = P.local_point(st.placement, mid[0], mid[1], mid[2])
-    layer = min(m.layer for m in meshes)
+    layer = "S0"
     material = min(Counter(m.material for m in meshes).items(), key=lambda kv: (-kv[1], kv[0]))[0]
     h = (hi - lo) / 2
     box = P.box_prism(st.id, st.id, "envelope", layer, material, -1, centre, U, V, Z, h[0], h[1], h[2])

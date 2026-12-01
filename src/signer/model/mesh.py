@@ -6,13 +6,13 @@ source of truth; regenerate it from the model.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 import numpy as np
 
 from signer.model.provenance import Source
 
-LAYERS = {"S2", "S3", "S4", "S5", "S6", "S9"}
+LAYERS = {"S0", "S2", "S3", "S4", "S5", "S6", "S9"}  # S0: whole-structure bodies (coarse LOD envelopes)
 RF_CLASSES = {"conductor", "dielectric", "composite"}
 PARTS = {
     "support_leg",
@@ -47,6 +47,7 @@ class Mesh:
     normals: np.ndarray | None = None  # (M, 3, 3) per face corner (FR-AS-3)
     uv0: np.ndarray | None = None  # (M, 3, 2) metres (FR-AS-4)
     uv1: np.ndarray | None = None  # (M, 3, 2) atlas in [0, 1]
+    flags: list[str] = field(default_factory=list)
 
     def __post_init__(self) -> None:
         if self.layer not in LAYERS:
