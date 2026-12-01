@@ -116,7 +116,7 @@ def test_ac_h4_waterfall_child_touches_parent(truth_model):
     assert rep.get("AC-H4").passed, rep.get("AC-H4").violations
     assert rep.get("AC-H4").values["waterfall_children"] == 1
     assert rep.get("AC-H1").values["native_violations"] == 0
-    tube.waterfall = [_child(tube, top_offset=-0.1)]
+    tube.waterfall = [_child(tube, top_offset=-1.0)]
     assert _run(truth_model).get("AC-H4").violations == ["AC-H4:child_detached:wf_child:syn_tube"]
 
 

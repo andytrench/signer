@@ -247,8 +247,8 @@ def _measured_below_floor(p: Part) -> bool:
 
 def _carriageway(x: np.ndarray, y: np.ndarray, roads) -> np.ndarray:
     """Per sample: inside some road's paved width (centreline distance < width / 2)."""
+    from shapely import contains_xy as contains
     from shapely.geometry import LineString
-    from shapely.vectorized import contains
 
     inside = np.zeros(len(x), dtype=bool)
     for rd in roads or []:
