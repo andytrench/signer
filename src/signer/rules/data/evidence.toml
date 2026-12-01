@@ -1,0 +1,289 @@
+family = "evidence"
+
+[[rule]]
+id = "evidence.surface_percentile"
+typical = 10.0
+low = 5.0
+high = 20.0
+unit = "pct"
+origin = "placeholder: engineering judgement, unverified (tuned on the synthetic scene)"
+placeholder = true
+
+[[rule]]
+id = "evidence.surface_spike"
+typical = 0.5
+low = 0.25
+high = 1.0
+unit = "m"
+origin = "placeholder: engineering judgement, unverified (tuned on the synthetic scene)"
+placeholder = true
+
+[[rule]]
+id = "evidence.surface_fallback_percentile"
+typical = 5.0
+low = 2.5
+high = 10.0
+unit = "pct"
+origin = "placeholder: engineering judgement, unverified (tuned on the synthetic scene)"
+placeholder = true
+
+[[rule]]
+id = "evidence.candidate_has"
+typical = 0.3
+low = 0.15
+high = 0.6
+unit = "m"
+origin = "placeholder: engineering judgement, unverified (tuned on the synthetic scene)"
+placeholder = true
+
+[[rule]]
+id = "evidence.ground_has"
+typical = 0.5
+low = 0.25
+high = 1.0
+unit = "m"
+origin = "placeholder: engineering judgement, unverified (tuned on the synthetic scene)"
+placeholder = true
+
+[[rule]]
+id = "evidence.link"
+typical = 1.0
+low = 0.5
+high = 2.0
+unit = "m"
+origin = "placeholder: engineering judgement, unverified (tuned on the synthetic scene)"
+placeholder = true
+
+[[rule]]
+id = "evidence.column_xy"
+typical = 0.75
+low = 0.375
+high = 1.5
+unit = "m"
+origin = "placeholder: engineering judgement, unverified (tuned on the synthetic scene)"
+placeholder = true
+
+[[rule]]
+id = "evidence.column_dz"
+typical = 6.0
+low = 3.0
+high = 12.0
+unit = "m"
+origin = "placeholder: engineering judgement, unverified (tuned on the synthetic scene)"
+placeholder = true
+
+[[rule]]
+id = "evidence.noise_points"
+typical = 5.0
+low = 2.5
+high = 10.0
+unit = "count"
+origin = "placeholder: engineering judgement, unverified (tuned on the synthetic scene)"
+placeholder = true
+
+[[rule]]
+id = "evidence.absorb_radius"
+typical = 2.0
+low = 1.0
+high = 4.0
+unit = "m"
+origin = "placeholder: engineering judgement, unverified (tuned on the synthetic scene)"
+placeholder = true
+
+[[rule]]
+id = "evidence.cover_radius"
+typical = 1.5
+low = 0.75
+high = 3.0
+unit = "m"
+origin = "placeholder: engineering judgement, unverified (tuned on the synthetic scene)"
+placeholder = true
+
+[[rule]]
+id = "evidence.persist_radius"
+typical = 1.0
+low = 0.5
+high = 2.0
+unit = "m"
+origin = "placeholder: engineering judgement, unverified (tuned on the synthetic scene)"
+placeholder = true
+
+[[rule]]
+id = "evidence.transient_cover"
+typical = 0.5
+low = 0.25
+high = 1.0
+unit = "ratio"
+origin = "placeholder: engineering judgement, unverified (tuned on the synthetic scene)"
+placeholder = true
+
+[[rule]]
+id = "evidence.transient_share"
+typical = 0.7
+low = 0.35
+high = 1.0
+unit = "ratio"
+origin = "placeholder: engineering judgement, unverified (tuned on the synthetic scene)"
+placeholder = true
+
+[[rule]]
+id = "wire.length_min"
+typical = 30.0
+low = 15.0
+high = 60.0
+unit = "m"
+origin = "placeholder: engineering judgement, unverified (tuned on the synthetic scene)"
+placeholder = true
+
+[[rule]]
+id = "wire.linearity_min"
+typical = 0.9
+low = 0.45
+high = 1.0
+unit = "ratio"
+origin = "placeholder: engineering judgement, unverified (tuned on the synthetic scene)"
+placeholder = true
+
+[[rule]]
+id = "wire.cross_max"
+typical = 0.5
+low = 0.25
+high = 1.0
+unit = "m"
+origin = "placeholder: engineering judgement, unverified (tuned on the synthetic scene)"
+placeholder = true
+
+[[rule]]
+id = "wire.chain_link"
+typical = 5.0
+low = 2.5
+high = 10.0
+unit = "m"
+origin = "placeholder: engineering judgement, unverified (tuned on the synthetic scene)"
+placeholder = true
+
+[[rule]]
+id = "vegetation.multi_return_min"
+typical = 0.5
+low = 0.25
+high = 1.0
+unit = "ratio"
+origin = "placeholder: engineering judgement, unverified (tuned on the synthetic scene)"
+placeholder = true
+
+[[rule]]
+id = "vegetation.scatter_min"
+typical = 0.15
+low = 0.075
+high = 0.3
+unit = "ratio"
+origin = "placeholder: engineering judgement, unverified (tuned on the synthetic scene)"
+placeholder = true
+
+[[rule]]
+id = "bridge.along_min"
+typical = 8.0
+low = 4.0
+high = 16.0
+unit = "m"
+origin = "placeholder: engineering judgement, unverified (tuned on the synthetic scene)"
+placeholder = true
+
+[[rule]]
+id = "bridge.area_min"
+typical = 150.0
+low = 75.0
+high = 300.0
+unit = "m2"
+origin = "placeholder: engineering judgement, unverified (tuned on the synthetic scene)"
+placeholder = true
+
+[[rule]]
+id = "building.area_min"
+typical = 40.0
+low = 20.0
+high = 80.0
+unit = "m2"
+origin = "placeholder: engineering judgement, unverified (tuned on the synthetic scene)"
+placeholder = true
+
+[[rule]]
+id = "building.height_min"
+typical = 2.5
+low = 1.25
+high = 5.0
+unit = "m"
+origin = "placeholder: engineering judgement, unverified (tuned on the synthetic scene)"
+placeholder = true
+
+[[rule]]
+id = "building.roof_share_min"
+typical = 0.7
+low = 0.35
+high = 1.0
+unit = "ratio"
+origin = "placeholder: engineering judgement, unverified (tuned on the synthetic scene)"
+placeholder = true
+
+[[rule]]
+id = "face.vertical_tol"
+typical = 10.0
+low = 5.0
+high = 20.0
+unit = "deg"
+origin = "placeholder: engineering judgement, unverified (tuned on the synthetic scene)"
+placeholder = true
+
+[[rule]]
+id = "face.width_min"
+typical = 1.0
+low = 0.5
+high = 2.0
+unit = "m"
+origin = "placeholder: engineering judgement, unverified (tuned on the synthetic scene)"
+placeholder = true
+
+[[rule]]
+id = "face.height_min"
+typical = 0.5
+low = 0.25
+high = 1.0
+unit = "m"
+origin = "placeholder: engineering judgement, unverified (tuned on the synthetic scene)"
+placeholder = true
+
+[[rule]]
+id = "face.inlier_dist"
+typical = 0.1
+low = 0.05
+high = 0.2
+unit = "m"
+origin = "placeholder: engineering judgement, unverified (tuned on the synthetic scene)"
+placeholder = true
+
+[[rule]]
+id = "face.points_min"
+typical = 8.0
+low = 4.0
+high = 16.0
+unit = "count"
+origin = "placeholder: engineering judgement, unverified (tuned on the synthetic scene)"
+placeholder = true
+
+[[rule]]
+id = "holdout.block"
+typical = 3.0
+low = 1.5
+high = 6.0
+unit = "m"
+origin = "placeholder: engineering judgement, unverified (tuned on the synthetic scene)"
+placeholder = true
+
+[[rule]]
+id = "holdout.share"
+typical = 0.2
+low = 0.1
+high = 0.3
+unit = "ratio"
+origin = "placeholder: engineering judgement, unverified (tuned on the synthetic scene)"
+placeholder = true

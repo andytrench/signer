@@ -20,7 +20,7 @@ DATA = Path(__file__).parent / "data"
 ERAS = ("*", "pre1980", "1980_2004", "2005_plus")
 REQUIRED = {"id", "typical", "low", "high", "unit", "origin", "placeholder"}
 OPTIONAL = {"family", "era", "jurisdiction", "confidence", "note"}
-UNITS = {"m", "ratio", "deg", "count"}
+UNITS = {"m", "m2", "ratio", "pct", "deg", "count"}
 
 
 @dataclass(frozen=True)
