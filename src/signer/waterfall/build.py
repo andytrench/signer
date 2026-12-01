@@ -9,6 +9,7 @@ edge with overlapping levels form one object.
 
 from __future__ import annotations
 
+import itertools
 import math
 from dataclasses import dataclass, field
 
@@ -228,12 +229,12 @@ def split_gaps(z: np.ndarray, layer: tuple[float, float, np.ndarray], gap: float
     lo, hi, m = layer
     idx = np.flatnonzero(m)
     zs = np.sort(z[idx])
-    cuts = [float((a + b) / 2) for a, b in zip(zs[:-1], zs[1:]) if b - a > gap]
+    cuts = [float((a + b) / 2) for a, b in itertools.pairwise(zs) if b - a > gap]
     if not cuts:
         return [layer]
     edges = [lo, *cuts, hi]
     out = []
-    for a, b in zip(edges[:-1], edges[1:]):
+    for a, b in itertools.pairwise(edges):
         sub = np.zeros(len(z), dtype=bool)
         sub[idx] = (z[idx] >= a) & (z[idx] < b) if b < hi else (z[idx] >= a)
         if sub.any():

@@ -105,7 +105,7 @@ class VegIndex:
         if self.n == 0 or len(xyz) == 0:
             return out
         if self._canopy is None:
-            size = 2 * int(round(params.value(self.book, "veg.forest_radius") / self.cell)) + 1
+            size = 2 * round(params.value(self.book, "veg.forest_radius") / self.cell) + 1
             self._canopy = ndimage.uniform_filter(self.occupied.astype(float), size=size, mode="constant", cval=0.0)
         i = np.floor((xyz[:, 0] - self.x0) / self.cell).astype(np.int64)
         j = np.floor((xyz[:, 1] - self.y0) / self.cell).astype(np.int64)

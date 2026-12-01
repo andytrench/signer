@@ -9,8 +9,7 @@ import math
 import numpy as np
 from scipy.optimize import linprog
 
-from signer.model.parts import Prism
-from signer.model.parts import _edges
+from signer.model.parts import Prism, _edges
 from signer.model.schema import WaterfallObject
 
 PLAN_EPS = 1e-6  # a part must reach this far into a cell's plan square to count as over or under it
