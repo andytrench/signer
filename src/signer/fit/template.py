@@ -12,13 +12,13 @@ import math
 
 import numpy as np
 
-from signer.classify import Assessment, lower_chord
+from signer.classify import Assessment, lower_chord, lower_chord_bottom
 from signer.conflate import Candidate, road_ref
 from signer.fit.params import value
 from signer.fit.section import Section
 from signer.model import parts as P
 from signer.model.provenance import Provenance, Source
-from signer.model.schema import Attachment, Footing, Panel, Placement, Span, Structure, Support
+from signer.model.schema import TEMPLATE_OF, Attachment, Footing, Panel, Placement, Span, Structure, Support
 from signer.model.serialize import stable_id
 
 
@@ -46,7 +46,7 @@ def surface_z(evidence, x: float, y: float) -> float:
 
 def fit_bridge(points, cand: Candidate, asm: Assessment, evidence, roads, book, era: str, sid: str) -> Structure:
     sec: Section = asm.section
-    fam = asm.family
+    fam = TEMPLATE_OF[asm.family]  # template and rule family (D-018)
     kw = {"family": fam, "era": era}
     flags: list[str] = []
 
@@ -65,16 +65,20 @@ def fit_bridge(points, cand: Candidate, asm: Assessment, evidence, roads, book, 
     skew = 0.0 if rh is None else (sec.heading + math.pi / 2 - rh + math.pi / 2) % math.pi - math.pi / 2
     pl = Placement(float(ox), float(oy), sec.heading, [ref.road_id] if ref else [], rh, float(skew),
                    ref.station if ref else None, ref.offset if ref else None, _measured(len(sec.idx)))
-    st = Structure(sid, fam, pl, cluster_ids=list(cand.cluster_ids), family_confidence=asm.confidence,
+    st = Structure(sid, asm.family, pl, cluster_ids=list(cand.cluster_ids), family_confidence=asm.confidence,
                    second_family=asm.second, review=asm.review, era=era, flags=list(asm.flags))
     span = _fit_span(st, sec, asm, U, V, Z, length, book, kw, era)
     st.spans = [span]
     st.supports = _fit_supports(st, (sa, sb), book, kw)
     P.consistent_supports(st)
     _fit_footings(st, [sa.base_z, sb.base_z], evidence, book, kw)
-    used = _support_mask(st, U, V, Z)
-    st.attachments = _fit_catwalk(st, U, V, Z, used, book, kw)
-    st.panels = _fit_panels(st, sec, cand, evidence, U, V, Z, book, kw)
+    if asm.family == "OH-TOLL":
+        # D-018: readers, cameras, antennas and walkways are waterfall children until milestone 3
+        flags.append("D-018:equipment_as_waterfall")
+    else:
+        used = _support_mask(st, U, V, Z)
+        st.attachments = _fit_catwalk(st, U, V, Z, used, book, kw)
+        st.panels = _fit_panels(st, sec, cand, evidence, U, V, Z, book, kw)
     st.flags = sorted(set(st.flags + flags))
     return st
 
@@ -107,15 +111,22 @@ def _fit_span(st, sec: Section, asm: Assessment, U, V, Z, length, book, kw, era)
     spacing = book.value("truss.panel_spacing", **kw)
     chord = book.value("truss.chord", **kw)
     web = book.value("truss.web", **kw)
-    n = max(1, round(length / spacing))
     lower = asm.lower if asm.lower is not None else lower_chord(sec, book, fam)
     if lower is not None:
-        depth = round(top - float(np.percentile(Z[lower], 5)), 3)
+        depth = round(top - lower_chord_bottom(sec, lower, book), 3)
         fl += _range_flag(book, "truss.depth", depth, fam, era)
     else:
         depth = book.value("truss.depth", **kw)
         rule_ids.append("truss.depth")
-    node = P.truss_node_size(depth, length / n, chord, web)
+    try:
+        n, node = truss_panels(depth, length, book, kw)
+    except ValueError:
+        depth = book.value("truss.depth", **kw)
+        rule_ids.append("truss.depth")
+        fl.append("FR-FT-2:depth_unresolved")
+        n, node = truss_panels(depth, length, book, kw)
+    if n != max(1, round(length / spacing)):
+        fl.append("FR-SG-2:panel_count_adjusted")
     if sec.box:
         width = round(sec.core + node, 3)
         fl += _range_flag(book, "truss.width", width, fam, era)
@@ -125,6 +136,30 @@ def _fit_span(st, sec: Section, asm: Assessment, U, V, Z, length, book, kw, era)
     fl += _range_flag(book, "truss.span", length, fam, era)
     return Span(sid, "truss", -length / 2, length / 2, top, depth, width, n, chord, web, node,
                 _measured(top_n, fl, rule_ids))
+
+
+def truss_panels(depth: float, length: float, book, kw) -> tuple[int, float]:
+    """Panel count and node size (FR-SG-2): the rule spacing's count, or where its node blocks
+    cannot keep the diagonals on one face, the count within the spacing rule's range with the
+    smallest node block (ties to the count nearest the rule's)."""
+    rule = book.get("truss.panel_spacing", **kw)
+    chord, web = book.value("truss.chord", **kw), book.value("truss.web", **kw)
+    n0 = max(1, round(length / rule.typical))
+    try:
+        return n0, P.truss_node_size(depth, length / n0, chord, web)
+    except ValueError:
+        pass
+    best = None
+    for n in range(max(1, math.ceil(length / rule.high)), max(1, math.floor(length / rule.low)) + 1):
+        try:
+            node = P.truss_node_size(depth, length / n, chord, web)
+        except ValueError:
+            continue
+        if best is None or (node, abs(n - n0)) < (best[1], abs(best[0] - n0)):
+            best = (n, node)
+    if best is None:
+        raise ValueError(f"no truss panel count fits depth {depth} over {length} m (FR-SG-2)")
+    return best
 
 
 # ----------------------------------------------------------------- supports and footings (S2, S6)
@@ -137,15 +172,21 @@ def _fit_supports(st, ev, book, kw) -> list[Support]:
     for k, s in enumerate(ev):
         u = sp.u_start if s.side < 0 else sp.u_end
         legs = s.legs if s.legs is not None else int(book.value("support.legs", **kw))
+        seen_legs = s.legs is not None
+        extra = []
+        if sp.kind == "truss" and legs != 2:  # a truss end frame stands under both node rows (D-009)
+            legs, seen_legs = 2, False
+            extra = ["FR-FT-1:truss_end_frame"]
         size_rule = "support.leg" if legs == 2 else "support.post"
         size = book.value(size_rule, **kw)
         if s.source == "column":
-            prov = _measured(s.points, rule_ids=[size_rule] + ([] if s.legs is not None else ["support.legs"]))
+            prov = _measured(s.points, extra, [size_rule] + ([] if seen_legs else ["support.legs"]))
         elif s.source == "span_end":
-            prov = _measured(s.points, ["FR-FT-1:span_end"], [size_rule, "support.legs"])
+            prov = _measured(s.points, ["FR-FT-1:span_end"] + extra, [size_rule, "support.legs"])
         else:
             _, prov = _rule(book, "support.offset_from_edge", fam, st.era)
             prov.rule_ids = sorted(set(prov.rule_ids + [size_rule, "support.legs"]))
+            prov.flags = sorted(set(prov.flags + extra))
         out.append(Support(stable_id("sp", st.id, "support", k), u, 0.0, 0.0, size, legs, s.spacing or 0.0, prov))
     return out
 

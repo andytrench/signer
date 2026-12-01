@@ -22,6 +22,7 @@ DEFAULTS: dict[str, float] = {
     "classify.box_depth_min": 1.0,  # m, a truss cross-section is at least this deep
     "classify.tube_max": 1.0,  # m, a monotube cross-section is at most this wide
     "classify.review_confidence": 0.6,  # below this the structure goes to review (FR-CL-2)
+    "fit.lower_level_share": 60.0,  # pct of the best lower level's span coverage a lower-chord level needs (D-018)
     "fit.min_points": 20.0,  # kept points needed to fit a template
     "fit.heading_search": 3.0,  # deg, half-width of the heading refinement (FR-FT-2)
     "fit.top_coverage": 50.0,  # pct of the span length a member level must cover to be the span top

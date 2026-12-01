@@ -4,7 +4,7 @@ Contract:
 
     run(points, evidence, roads, hints, book, unit) -> tuple[list[Structure], list[Hint]]
         One Structure per static cluster group. OH-TRUSS and OH-TUBE are fitted
-        from their templates; every other family and UNK-OH / UNK-RS come back
+        from their templates, OH-TOLL from the truss template (D-018); every other family and UNK-OH / UNK-RS come back
         with placement, family, confidence and cluster_ids but no template parts,
         for the waterfall step. Hints come back with structure_id or a reason.
 
@@ -26,6 +26,7 @@ def run(points, evidence, roads, hints, book, unit):
     from signer.complete import complete
     from signer.conflate import group, resolve_hints
     from signer.fit.template import fit_bridge
+    from signer.model.schema import TEMPLATE_OF
     from signer.model.serialize import stable_id
     from signer.rules.book import era_of
 
@@ -34,7 +35,7 @@ def run(points, evidence, roads, hints, book, unit):
     for cand in group(points, evidence, roads, hints, book):
         sid = stable_id("st", *cand.cluster_ids)
         asm = classify(points, cand, evidence, roads, book)
-        if asm.family in ("OH-TRUSS", "OH-TUBE"):
+        if asm.family in TEMPLATE_OF:
             st = fit_bridge(points, cand, asm, evidence, roads, book, era, sid)
             own = np.zeros(len(points), dtype=bool)
             own[cand.index] = True
