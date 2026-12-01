@@ -115,6 +115,41 @@ def test_fr_in_2_unit_config_loads_as_toml(tmp_path):
     assert cfg["roader"] == {"enabled": False, "model": ""}
 
 
+def test_fr_pl_2_unit_config_carries_the_owned_tile():
+    entry = {"aoi_lonlat": [-71.0005, 42.3496, -70.9965, 42.3526], "tile_lonlat": [-71.0, 42.35, -70.997, 42.35225],
+             "lidar": {"name": "X", "year": 2021, "quality_level": "QL1"}}
+    cfg = tomllib.loads(ff.unit_config("bos_1", entry, source="tests/sites_boston_demo.yaml"))
+    assert cfg["unit"]["tile_lonlat"] == entry["tile_lonlat"]
+    assert cfg["unit"]["aoi_lonlat"] == entry["aoi_lonlat"]
+
+
+def test_fr_in_5_osm_crop_keeps_ways_touching_the_aoi_with_all_their_nodes():
+    region = {"elements": [
+        {"type": "node", "id": 1, "lon": -71.296, "lat": 42.305},
+        {"type": "node", "id": 2, "lon": -71.25, "lat": 42.305},
+        {"type": "node", "id": 3, "lon": -71.20, "lat": 42.20},
+        {"type": "node", "id": 4, "lon": -71.21, "lat": 42.21},
+        {"type": "node", "id": 5, "lon": -71.295, "lat": 42.302, "tags": {"man_made": "gantry"}},
+        {"type": "node", "id": 6, "lon": -71.20, "lat": 42.20, "tags": {"man_made": "gantry"}},
+        {"type": "way", "id": 10, "nodes": [1, 2], "tags": {"highway": "motorway"}},
+        {"type": "way", "id": 11, "nodes": [3, 4], "tags": {"highway": "primary"}},
+    ]}
+    out = ff.crop_osm(region, AOI)
+    ids = [(e["type"], e["id"]) for e in out["elements"]]
+    assert ids == [("node", 1), ("node", 2), ("node", 5), ("way", 10)]
+    assert ff.crop_osm(region, AOI) == out
+
+
+def test_fr_pl_3_main_reads_another_sites_file(tmp_path, monkeypatch):
+    (tmp_path / "tests").mkdir()
+    (tmp_path / "tests" / "sites_x.yaml").write_text(SITES)
+    monkeypatch.setattr(ff, "fetch_lidar", lambda entry, out: out.write_bytes(b"laz"))
+    monkeypatch.setattr(ff, "fetch_osm", lambda entry, out: out.write_text('{"elements": []}'))
+    assert ff.main(["--sites", "tests/sites_x.yaml", "--site", "ma_b", "--root", str(tmp_path)]) == 0
+    assert yaml.safe_load((tmp_path / "tests" / "sites_x.yaml").read_text())["sites"]["ma_b"]["osm_sha256"]
+    assert not (tmp_path / "tests" / "sites.yaml").exists()
+
+
 def test_fr_pl_3_main_pins_and_writes_config_offline(tmp_path, monkeypatch):
     (tmp_path / "tests").mkdir()
     (tmp_path / "tests" / "sites.yaml").write_text(SITES)
@@ -208,3 +243,60 @@ def test_fr_pl_1_ept_bounds_and_query():
     assert 'way["highway"~"^(motorway|motorway_link|trunk|trunk_link)$"]' in q
     assert q.endswith("out skel qt;")
     assert "inf" in fs.table([fs.Candidate("osm:node/1", "gantry", -71.0, 42.0)])
+
+
+# ----------------------------------------------------------------- plan_area
+
+pa = _load("plan_area")
+
+AREA = {
+    "area": "demo_x",
+    "lidar": {"ept": "https://example.invalid/ept.json", "name": "X", "year": 2021, "quality_level": "QL1"},
+    "grid": {"lon_step": 0.003, "lat_step": 0.00225, "pad_m": 40.0},
+    "corridors": [
+        {"id": "p", "a": [-71.0295, 42.3396], "z": [-71.0450, 42.3420], "half_width_m": 120.0},
+        {"id": "q", "a": [-71.0400, 42.3410], "z": [-71.0400, 42.3480], "half_width_m": 120.0},
+    ],
+}
+
+
+def test_fr_pl_1_tiles_abut_on_a_fixed_lonlat_grid_and_cover_each_corridor():
+    import shapely
+    from shapely.geometry import box
+
+    tiles = pa.plan(AREA)
+    ids = [t["id"] for t in tiles]
+    assert ids == sorted(set(ids))
+    for t in tiles:
+        w, s, e, n = t["tile_lonlat"]
+        assert e - w == pytest.approx(0.003) and n - s == pytest.approx(0.00225)
+        assert w / 0.003 == pytest.approx(round(w / 0.003)) and s / 0.00225 == pytest.approx(round(s / 0.00225))
+    frame, polys = pa.corridor_polygons(AREA)
+    union = shapely.union_all([box(*pa.tile_xy(frame, t["tile_lonlat"]).bounds) for t in tiles])
+    for poly in polys.values():  # every corridor lies inside the union of its tiles
+        assert union.buffer(1.0).contains(poly)
+    shared = [t for t in tiles if t["corridors"] == ["p", "q"]]
+    assert shared and all(set(t["corridors"]) <= {"p", "q"} for t in tiles)
+
+
+def test_fr_pl_2_units_overlap_by_the_pad():
+    geod = Geod(ellps="GRS80")
+    for t in pa.plan(AREA):
+        tw, ts, te, tn = t["tile_lonlat"]
+        w, s, e, n = t["aoi_lonlat"]
+        _, _, dw = geod.inv(w, (s + n) / 2, tw, (s + n) / 2)
+        _, _, ds = geod.inv(tw, s, tw, ts)
+        assert dw == pytest.approx(40.0, abs=0.5) and ds == pytest.approx(40.0, abs=0.5)
+        assert w < tw < te < e and s < ts < tn < n
+
+
+def test_fr_pl_3_sites_yaml_is_deterministic_and_fetchable(tmp_path):
+    text = pa.sites_yaml(AREA, pa.plan(AREA))
+    assert text == pa.sites_yaml(AREA, pa.plan(AREA))
+    p = tmp_path / "sites.yaml"
+    p.write_text(text)
+    sites = ff.load_sites(p)
+    first = next(iter(sites.values()))
+    assert first["lidar_sha256"] == "" and first["osm_sha256"] == ""
+    assert first["lidar"]["ept"] == AREA["lidar"]["ept"]
+    tomllib.loads(ff.unit_config(next(iter(sites)), first))

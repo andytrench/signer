@@ -47,7 +47,8 @@ def run_stages(inputs: io.UnitInputs, book: RuleBook, *, waterfall: bool = True)
         aoi = None
         if unit.aoi_lonlat and len(unit.aoi_lonlat) == 4:
             aoi = aoi_polygon_of(unit.aoi_lonlat, inputs.frame)
-        result = waterfall_stage.run(inputs.points, ev, structures, book, roads=inputs.roads, aoi=aoi)
+        owns = waterfall_stage.tile_owner(inputs.frame, unit.tile_lonlat) if unit.tile_lonlat else None
+        result = waterfall_stage.run(inputs.points, ev, structures, book, roads=inputs.roads, aoi=aoi, owns=owns)
         structures, coverage = result.structures, result.coverage
         exclusions += result.exclusions
         kept = {st.id for st in structures}

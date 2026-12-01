@@ -29,3 +29,4 @@ configs/*.toml
 *.pem
 *.key
 .aws/
+tests/*.lock

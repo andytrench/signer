@@ -43,8 +43,8 @@ A10_ABOVE = 1.0  # m, AC-A10 held-out returns up to this far above a cell top co
 TOP_CELL = 0.5  # m, AC-A1 plan cell keeping its highest return
 BELOW_FLOOR = "FR-SG-8:below_floor"
 # AC-H8: returns and static clusters left out by stage 8 with a logged reason
-LOGGED_POINT = ("FR-WF-2:sparse_point", "FR-WF-7:part_band")
-LOGGED_CLUSTER = ("FR-PL-2:seam", "FR-WF-2:no_cells")
+LOGGED_POINT = ("FR-WF-2:sparse_point", "FR-WF-7:part_band", "FR-WF-3:trimmed")
+LOGGED_CLUSTER = ("FR-PL-2:seam", "FR-PL-2:neighbour", "FR-WF-2:no_cells")
 SUPPORT_PARTS = ("support_leg", "footing")
 OVERHEAD = ("OH-TRUSS", "OH-TUBE", "OH-CANT", "OH-BFLY", "OH-BRDG", "OH-TOLL", "OH-DMS", "TP-CANOPY", "BB", "UNK-OH")
 

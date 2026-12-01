@@ -56,6 +56,7 @@ class StructureStats:
     no_training: int = 0
     sparse_idx: list[int] = field(default_factory=list)  # points in cells FR-WF-2 rejects
     dropped_idx: list[int] = field(default_factory=list)  # points in cells FR-WF-7 removed
+    trimmed_idx: list[int] = field(default_factory=list)  # points beyond their cell's FR-WF-3 percentiles
 
     def as_dict(self) -> dict:
         return {k: getattr(self, k) for k in ("residual_points", "cells", "objects", "attached", "cut", "dropped",
@@ -177,6 +178,9 @@ def build_objects(st: Structure, idx: np.ndarray, xyz: np.ndarray, holdout: np.n
                 stats.dropped += 1
                 stats.dropped_idx += mine[m].tolist()
                 continue
+            out = (z > top + EPS) | (z < bottom - EPS)
+            if out.any():
+                stats.trimmed_idx += mine[m][out].tolist()
             if cut:
                 flags.append(CUT)
             if ext > 0:

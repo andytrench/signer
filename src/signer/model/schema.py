@@ -350,6 +350,7 @@ class UnitRecord:
     point_count: int = 0
     density_overhead: float | None = None
     inputs: dict[str, str] = field(default_factory=dict)  # name -> sha256
+    tile_lonlat: list[float] | None = None  # FR-PL-2: the owned tile inside the overlapping aoi_lonlat
 
 
 @dataclass

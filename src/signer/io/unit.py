@@ -3,6 +3,7 @@
     [unit]
     site_id = "ma_example"
     aoi_lonlat = [W, S, E, N]
+    tile_lonlat = [W, S, E, N] # optional: the owned tile of an overlapping grid unit (FR-PL-2)
     synthetic = false          # true: inputs come from signer.model.synthetic.make_scene()
     [lidar]
     path = "data/fixtures/ma_example/lidar.laz"
@@ -109,6 +110,9 @@ def load_unit(config_path, root=None) -> UnitInputs:
         points, crs = read_points(lidar_path, frame, aoi)
         osm = load_osm(osm_path)
 
+    tile = [float(v) for v in unit["tile_lonlat"]] if unit.get("tile_lonlat") else None
+    if tile is not None and len(tile) != 4:
+        raise ValueError(f"{config_path}: [unit] tile_lonlat must be [W, S, E, N]")
     roads, hints = read_osm(osm, frame, default_book())
     roader = None
     if roader_cfg.get("enabled", False):
@@ -124,5 +128,6 @@ def load_unit(config_path, root=None) -> UnitInputs:
         point_count=len(points),
         density_overhead=None,
         inputs=dict(sorted(inputs.items())),
+        tile_lonlat=tile,
     )
     return UnitInputs(record, frame, points, roads, hints, osm, roader, root / "tests" / "sites" / site_id, config)
