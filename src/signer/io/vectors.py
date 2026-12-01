@@ -25,6 +25,7 @@ WIDE_SHOULDER = ("motorway", "motorway_link", "trunk", "trunk_link")
 LANE_WIDTH = 3.66
 SHOULDER_WIDE = 3.0
 SHOULDER_NARROW = 0.6
+WIDTH_TAG_MAX = 1.5
 VECTOR_CONFIDENCE = 0.7
 
 # (tag key, tag value, hint kind), checked in this order; the first match wins
@@ -92,11 +93,13 @@ def default_lanes(highway: str, oneway: bool) -> int:
 
 
 def road_width(tags: dict, lanes: int) -> float:
-    """Pavement plus shoulders, both sides, m."""
-    if "width" in tags and (w := _metres(tags["width"])) is not None:
-        return w
+    """Pavement plus shoulders, both sides, m. A `width` tag wins unless it exceeds
+    WIDTH_TAG_MAX times the lane estimate (MassGIS imports carry the layout width)."""
     shoulder = SHOULDER_WIDE if tags.get("highway") in WIDE_SHOULDER else SHOULDER_NARROW
-    return lanes * LANE_WIDTH + 2 * shoulder
+    estimate = lanes * LANE_WIDTH + 2 * shoulder
+    if "width" in tags and (w := _metres(tags["width"])) is not None and w <= WIDTH_TAG_MAX * estimate:
+        return w
+    return estimate
 
 
 def read_osm(osm, frame: Frame, book=None) -> tuple[list[Road], list[Hint]]:

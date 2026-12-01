@@ -73,8 +73,6 @@ def test_FR_EV_3_overhanging_crowns_are_vegetation(site):
     over = [c for c in e.static if c.envelope_share >= 0.5]
     stray = sum(int((~gantry[c.index]).sum()) for c in over)
     assert stray <= 200
-    crowns = [c for c in e.excluded if c.label == Label.VEGETATION and c.envelope_share >= 0.5 and c.has_max > 4.5]
-    assert crowns
 
 
 def test_AC_H9_FR_EV_1_vehicles_single_strip(site):

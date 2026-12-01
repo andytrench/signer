@@ -105,3 +105,9 @@ def test_fr_pl_3_read_osm_is_order_independent():
     ra, ha = read_osm(a, FRAME, None)
     rb, hb = read_osm(b, FRAME, None)
     assert ra == rb and ha == hb
+
+
+def test_fr_in_5_width_tag_capped_at_layout_width():
+    tags = {"highway": "motorway", "width": "30.5"}
+    assert road_width(tags, 3) == pytest.approx(3 * 3.66 + 2 * 3.0)
+    assert road_width({"highway": "motorway", "width": "18"}, 3) == 18.0
