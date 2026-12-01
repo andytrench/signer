@@ -121,3 +121,12 @@ high = 0.2
 unit = "m"
 origin = "placeholder: engineering judgement, unverified (lane waterfall, tuned on the synthetic scene)"
 placeholder = true
+
+[[rule]]
+id = "waterfall.layer_gap"
+typical = 2.0
+low = 1.0
+high = 4.0
+unit = "m"
+origin = "placeholder: engineering judgement, unverified (lane realsite, tuned on ma_i90_framingham)"
+placeholder = true

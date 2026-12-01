@@ -224,3 +224,12 @@ high = 2.0
 unit = "m"
 origin = "placeholder: engineering judgement, unverified (lane fit, tuned on the synthetic scene)"
 placeholder = true
+
+[[rule]]
+id = "fit.lower_level_share"
+typical = 60.0
+low = 40.0
+high = 90.0
+unit = "pct"
+origin = "placeholder: engineering judgement, unverified (lane realsite, tuned on ma_i90_framingham)"
+placeholder = true

@@ -496,3 +496,30 @@ high = 2.0
 unit = "m"
 origin = "placeholder: engineering judgement, unverified (tuned on the synthetic scene and ma_i90_framingham)"
 placeholder = true
+
+[[rule]]
+id = "veg.forest_radius"
+typical = 5.0
+low = 2.5
+high = 10.0
+unit = "m"
+origin = "placeholder: engineering judgement, unverified (lane realsite, tuned on ma_i90_framingham)"
+placeholder = true
+
+[[rule]]
+id = "veg.forest_share"
+typical = 0.5
+low = 0.25
+high = 0.75
+unit = "ratio"
+origin = "placeholder: engineering judgement, unverified (lane realsite, tuned on ma_i90_framingham)"
+placeholder = true
+
+[[rule]]
+id = "veg.forest_height"
+typical = 4.0
+low = 2.0
+high = 8.0
+unit = "m"
+origin = "placeholder: engineering judgement, unverified (lane realsite, tuned on ma_i90_framingham)"
+placeholder = true
