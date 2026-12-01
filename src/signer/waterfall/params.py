@@ -26,11 +26,11 @@ DEFAULTS: dict[str, float] = {
 }
 
 
-def value(book, rule_id: str) -> float:
-    """The rule's typical value from the book, else the lane default."""
+def value(book, rule_id: str, **keys) -> float:
+    """The rule's typical value from the book (most specific row for `keys`), else the lane default."""
     if book is not None:
         try:
-            return float(book.value(rule_id))
+            return float(book.value(rule_id, **keys))
         except KeyError:
             pass
     return DEFAULTS[rule_id]

@@ -235,14 +235,34 @@ def test_ac_a2_a3_against_reference(truth_model):
     assert rep.get("AC-A2").values["structures"]["ref_syn_truss"][0] > 0.5
 
 
-def test_ac_a10_waterfall_tops(truth_model):
+def _a10_run(truth_model, kept_dz, held_dz):
+    """One waterfall child of the tube; per cell, kept and held-out returns at top + dz."""
     tube = truth_model.structure("syn_tube")
     child = _child(tube)
     tube.waterfall = [child]
     cols = P.waterfall_columns(child, tube.id)
-    xyz = np.array([[*pr.vertices().mean(axis=0)[:2], child.cells[0].top - 0.05] for pr in cols])
-    pts2, ev2 = evidence_for(truth_model, extra_static=[tuple(p) for p in xyz])
+    top = child.cells[0].top
+    pts = [(*pr.vertices().mean(axis=0)[:2], top + dz) for pr in cols for dz in (*kept_dz, *held_dz)]
+    pts2, ev2 = evidence_for(truth_model, extra_static=pts)
     ev2.holdout[:] = False
-    ev2.holdout[-len(xyz):] = True
-    g = _run(truth_model, evidence=(pts2, ev2)).get("AC-A10")
-    assert g.passed and g.values["cells"] == 4 and g.values["rms"] == pytest.approx(0.05, abs=1e-6)
+    mask = np.array([k >= len(kept_dz) for _ in cols for k in range(len(kept_dz) + len(held_dz))])
+    ev2.holdout[-len(pts):] = mask
+    return _run(truth_model, evidence=(pts2, ev2)).get("AC-A10"), top
+
+
+def test_ac_a10_waterfall_tops_from_kept_returns(truth_model):
+    """D-011: the top re-derived from a cell's kept returns (FR-WF-3, quantized up) against the
+    FR-WF-3 top of its held-out returns."""
+    from signer.solids.floor import quantize_up
+
+    g, top = _a10_run(truth_model, (-0.2, -0.45), (-0.3, -0.1))
+    expected = (top - 0.1) - float(quantize_up(top - 0.2))
+    assert g.values["cells"] == 4 and g.values["rms"] == pytest.approx(abs(expected), abs=1e-6)
+    assert g.passed
+
+
+def test_ac_a10_cells_without_kept_or_with_one_heldout_return_do_not_count(truth_model):
+    g, _ = _a10_run(truth_model, (), (-0.05, -0.3))  # no training: the top came from the held-out returns
+    assert g.skipped and g.values["cells"] == 0
+    g, _ = _a10_run(truth_model, (-0.2,), (-2.0,))  # one held-out return is not a top
+    assert g.skipped and g.values["skipped_without_kept_or_sparse"] == 4

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import dataclasses
 import hashlib
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -13,6 +14,7 @@ from signer.model import model_hash
 from signer.model.mesh import Mesh
 from signer.model.schema import SignerModel
 from signer.rules.book import RuleBook, default_book
+from signer.validate.model_checks import aoi_polygon_of
 from signer.validate.report import GateReport
 
 
@@ -42,9 +44,15 @@ def run_stages(inputs: io.UnitInputs, book: RuleBook, *, waterfall: bool = True)
     coverage: dict = {}
     exclusions = ev.exclusions()
     if waterfall:
-        result = waterfall_stage.run(inputs.points, ev, structures, book, roads=inputs.roads)
+        aoi = None
+        if unit.aoi_lonlat and len(unit.aoi_lonlat) == 4:
+            aoi = aoi_polygon_of(unit.aoi_lonlat, inputs.frame)
+        result = waterfall_stage.run(inputs.points, ev, structures, book, roads=inputs.roads, aoi=aoi)
         structures, coverage = result.structures, result.coverage
         exclusions += result.exclusions
+        kept = {st.id for st in structures}
+        hints = [h if h.structure_id is None or h.structure_id in kept
+                 else dataclasses.replace(h, structure_id=None, reason="out_of_scope") for h in hints]
     model = SignerModel(unit=unit, frame=inputs.frame, context=ev.context, roads=inputs.roads,
                         structures=sorted(structures, key=lambda s: s.id),
                         exclusions=sorted(exclusions, key=lambda e: e.id),
