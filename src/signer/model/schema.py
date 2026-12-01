@@ -34,7 +34,8 @@ FAMILIES = (
     "UNK-OH",
     "UNK-RS",
 )
-TEMPLATED = ("OH-TRUSS", "OH-TUBE")  # families with a template in milestones 1 and 2 (D-001)
+TEMPLATED = ("OH-TRUSS", "OH-TUBE", "OH-TOLL")  # families with a template in milestones 1 and 2 (D-001, D-018)
+TEMPLATE_OF = {"OH-TRUSS": "OH-TRUSS", "OH-TUBE": "OH-TUBE", "OH-TOLL": "OH-TRUSS"}  # family -> template and rule family
 UNKNOWN = ("UNK-OH", "UNK-RS")
 
 EXCLUSION_REASONS = ("vehicle", "transient", "vegetation", "wire", "bridge", "building", "noise", "out_of_scope")
