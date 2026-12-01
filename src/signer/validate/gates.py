@@ -26,6 +26,7 @@ from signer.validate.model_checks import aoi_violations, overlap_violations
 from signer.validate.references import SiteReferences, load_references
 from signer.validate.report import GateReport, GateResult
 from signer.validate.solid import solid_violations
+from signer.waterfall.geometry import separation
 
 CAP = 200
 
@@ -392,7 +393,7 @@ def gate_h4(model: SignerModel, by_st, surface: FastGrid | None) -> GateResult:
             cols = [p for p in sparts if p.waterfall and p.element is obj]
             pool = cols + parents
             reach = max(CONTACT, obj.cell)  # D-022: lateral contact is resolved to one cell
-            touch = any(P.overlap_depth(pool[i].prism, pool[j].prism) >= -reach
+            touch = any(separation(pool[i].prism, pool[j].prism) <= reach
                         for i, j in box_pairs(pool, pad=reach) if i < len(cols) <= j)
             if not touch:
                 viol.append(f"AC-H4:child_detached:{obj.id}:{obj.parent_id}")

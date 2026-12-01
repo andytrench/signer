@@ -32,7 +32,7 @@ from signer.model.serialize import stable_id
 from signer.rules.book import RuleBook, default_book
 from signer.waterfall import params
 from signer.waterfall.build import StructureStats, build_objects, cell_size, is_sparse, lattice
-from signer.waterfall.geometry import Obstacles, in_columns, near_distance
+from signer.waterfall.geometry import Obstacles, in_columns, near_distance, separation
 
 __all__ = ["LOGGED_CLUSTER", "LOGGED_POINT", "NO_CELLS", "PART_BAND", "SEAM", "SPARSE_POINT", "WaterfallResult",
            "explained", "run"]
@@ -121,7 +121,7 @@ def touches(obj: WaterfallObject, prisms: list[P.Prism], cell: float) -> bool:
         for pr, (lo, hi) in zip(prisms, bounds):
             if np.any(clo > hi + cell) or np.any(chi < lo - cell):
                 continue
-            if P.overlap_depth(col, pr) >= -cell:
+            if separation(col, pr) <= cell:
                 return True
     return False
 
