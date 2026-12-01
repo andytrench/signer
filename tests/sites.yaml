@@ -1,0 +1,11 @@
+sites:
+  ma_i90_framingham:
+    # I-90 Massachusetts Turnpike all-electronic toll gantry, Framingham (OSM node 6040835538)
+    aoi_lonlat: [-71.324903, 42.329918, -71.321263, 42.332619]
+    lidar:
+      ept: https://s3-us-west-2.amazonaws.com/usgs-lidar-public/MA_CentralEastern_1_2021/ept.json
+      name: MA_CentralEastern_1_2021
+      year: 2021
+      quality_level: QL1
+    lidar_sha256: '18831c027bdd53ac6391bbdceee29018b912b667c6f188cde63a025c5ebc7cc8'
+    osm_sha256: '2cdb98ab7e3ca3af8c4469eabc076a1fc24387a99d8742bbea538288567891b5'
