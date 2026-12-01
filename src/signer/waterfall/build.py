@@ -9,13 +9,14 @@ edge with overlapping levels form one object.
 
 from __future__ import annotations
 
+import itertools
 import math
 from dataclasses import dataclass, field
 
 import numpy as np
 
 from signer.model.provenance import measured
-from signer.model.schema import UNKNOWN, Context, Structure, WaterfallCell, WaterfallObject
+from signer.model.schema import UNKNOWN, Context, Placement, Structure, WaterfallCell, WaterfallObject
 from signer.model.serialize import stable_id
 from signer.rules.book import RuleBook
 from signer.solids.floor import (
@@ -36,6 +37,7 @@ from signer.waterfall.geometry import Obstacles
 EPS = 1e-6
 ATTACHED = "FR-WF-5:attached"
 CUT = "FR-WF-7:cut"
+LAYER = "FR-WF-3:layer"
 NO_TRAINING = "AC-A10:no_training"
 NO_FLOOR = "FR-SG-9:no_floor"
 PLACEHOLDER = "FR-RL-2:placeholder"
@@ -76,13 +78,24 @@ def is_sparse(book: RuleBook, density: float | None, cell: float) -> bool:
     return density * cell * cell < params.value(book, params.SPARSE_POINTS)
 
 
+def lattice(st: Structure, cell: float) -> Placement:
+    """FR-WF-2: the structure's cell lattice, on its frame. A templated structure's lattice is
+    centred on the span axis (cell edges at v = cell/2 + k cell), so the centre row of cells
+    lies between the chord lines of a symmetric span rather than reaching into them."""
+    pl = st.placement
+    if not st.spans:
+        return Placement(pl.x, pl.y, pl.heading)
+    x, y = pl.to_unit(0.0, -cell / 2)
+    return Placement(float(x), float(y), pl.heading)
+
+
 def build_objects(st: Structure, idx: np.ndarray, xyz: np.ndarray, holdout: np.ndarray, obstacles: Obstacles,
                   context: Context, cell: float, sparse: bool, book: RuleBook
                   ) -> tuple[list[WaterfallObject], StructureStats]:
     stats = StructureStats(residual_points=len(idx))
     if not len(idx):
         return [], stats
-    pl = st.placement
+    pl = lattice(st, cell)
     a, b = pl.to_local(xyz[idx, 0], xyz[idx, 1])
     ij = np.column_stack([np.floor(a / cell), np.floor(b / cell)]).astype(np.int64)
     keys, inv, counts = np.unique(ij, axis=0, return_inverse=True, return_counts=True)
@@ -108,7 +121,8 @@ def build_objects(st: Structure, idx: np.ndarray, xyz: np.ndarray, holdout: np.n
     floors, overs = np.atleast_1d(floors), np.atleast_1d(overs)
 
     small = params.value(book, params.SMALL_CELL)
-    gap = params.value(book, params.ATTACH_GAP)
+    gap = params.value(book, params.ATTACH_GAP, family=st.family)
+    layer_gap = params.value(book, params.LAYER_GAP)
     child = st.family not in UNKNOWN
     hang_ids = _rule_flags(book, [HANG_MAX, HANG_FADE, *context.floor_rule_ids])
     thin_ids = _rule_flags(book, [MIN_THICKNESS])
@@ -118,63 +132,61 @@ def build_objects(st: Structure, idx: np.ndarray, xyz: np.ndarray, holdout: np.n
         i, j = int(keys[k, 0]), int(keys[k, 1])
         mine = idx[order[starts[k]:ends[k]]]
         z_all = xyz[mine, 2]
-        flags: list[str] = []
-        train = ~holdout[mine]
-        z = z_all[train] if train.any() else z_all
-        if not train.any():
-            flags.append(NO_TRAINING)
-        # FR-WF-3: conservative levels on the 0.05 m quantum
-        if len(z) < small:
-            top, bm = float(z.max()), float(z.min())
-        else:
-            top, bm = float(np.percentile(z, 95)), float(np.percentile(z, 5))
-        top, bm = float(quantize_up(top)), float(quantize_down(bm))
-
         parts = obstacles.over_cell(pl.x, pl.y, pl.heading, cell, i, j)
-        top, bm, cut, alive = _clear(top, bm, z_all, parts)
-        if not alive:
+        free, blocked = free_layers(z_all, parts)  # FR-WF-7
+        layers = [(sub, len(split) > 1) for layer in free
+                  for split in [split_gaps(z_all, layer, layer_gap)] for sub in split]  # FR-WF-3
+        if blocked.any():
+            stats.dropped_idx += mine[blocked].tolist()
+        if not layers:
             stats.dropped += 1
-            stats.dropped_idx += mine.tolist()
             continue
+        for (lo, hi, m), gapped in layers:
+            flags: list[str] = [LAYER] if gapped else []
+            z = z_all[m]
+            if holdout[mine[m]].all():
+                flags.append(NO_TRAINING)
+            # FR-WF-3: conservative levels on the 0.05 m quantum, from every return of the layer
+            if len(z) < small:
+                top, bm = float(z.max()), float(z.min())
+            else:
+                top, bm = float(np.percentile(z, 95)), float(np.percentile(z, 5))
+            top, bm = float(quantize_up(top)), float(quantize_down(bm))
+            cut = len(free) > 1 or bool(blocked.any()) or (top > hi and not gapped) or (bm < lo and not gapped)
+            top, bm = min(top, hi), max(bm, lo)
 
-        if child:  # FR-WF-5, D-010
-            above = [(zl, kk) for zl, zh, kk in parts if zl >= top - EPS]
-            if above:
-                zl, kk = min(above)
-                pr = obstacles.prisms[kk]
-                if pr.structure_id == st.id and pr.part != "waterfall" and zl - top <= gap + EPS:
-                    top = zl
-                    flags.append(ATTACHED)
+            if child:  # FR-WF-5, D-010
+                above = [(zl, kk) for zl, zh, kk in parts if zl >= top - EPS]
+                if above:
+                    zl, kk = min(above)
+                    pr = obstacles.prisms[kk]
+                    if pr.structure_id == st.id and pr.part != "waterfall" and zl - top <= gap + EPS:
+                        top = zl
+                        flags.append(ATTACHED)
 
-        floor, over = float(floors[k]), bool(overs[k])
-        if not math.isfinite(floor):
-            floor = bm - book.value(HANG_MAX) - book.value(HANG_FADE)
-            flags.append(NO_FLOOR)
-        ext, bottom, hflags = hang(bm, top, floor, book)
-        flags += hflags
-        lowered = bottom
-        for _ in range(len(parts) + 1):  # FR-WF-7: the hang never enters a part below
-            hits = [zh for zl, zh, _ in parts if zl < top - EPS and zh > bottom + EPS]
-            if not hits:
-                break
-            bottom = max(bottom, max(hits))
-        if bottom != lowered:
-            cut = True
-            ext = min(ext, max(0.0, bm - bottom))
-        if top - bottom <= EPS:
-            stats.dropped += 1
-            stats.dropped_idx += mine.tolist()
-            continue
-        if cut:
-            flags.append(CUT)
-        if ext > 0:
-            flags += hang_ids
-        if THIN in flags or THIN_AT_FLOOR in flags:
-            flags += thin_ids
-        cells.append(WaterfallCell(i, j, round(top, 6), round(bm, 6), round(ext, 6), round(bottom, 6),
-                                   round(floor, 6), over, len(mine), _unique(flags)))
+            floor, over = float(floors[k]), bool(overs[k])
+            if not math.isfinite(floor):
+                floor = bm - book.value(HANG_MAX) - book.value(HANG_FADE)
+                flags.append(NO_FLOOR)
+            ext, bottom, hflags = hang(bm, top, floor, book)
+            flags += hflags
+            if bottom < lo:  # FR-WF-7: the hang never enters a part below
+                bottom, cut = lo, True
+                ext = min(ext, max(0.0, bm - bottom))
+            if top - bottom <= EPS:
+                stats.dropped += 1
+                stats.dropped_idx += mine[m].tolist()
+                continue
+            if cut:
+                flags.append(CUT)
+            if ext > 0:
+                flags += hang_ids
+            if THIN in flags or THIN_AT_FLOOR in flags:
+                flags += thin_ids
+            cells.append(WaterfallCell(i, j, round(top, 6), round(bm, 6), round(ext, 6), round(bottom, 6),
+                                       round(floor, 6), over, int(m.sum()), _unique(flags)))
 
-    objs = _objects(st, cells, cell)
+    objs = _objects(st, pl, cells, cell)
     stats.cells = len(cells)
     stats.objects = len(objs)
     stats.attached = sum(ATTACHED in c.flags for c in cells)
@@ -185,32 +197,62 @@ def build_objects(st: Structure, idx: np.ndarray, xyz: np.ndarray, holdout: np.n
     return objs, stats
 
 
-def _clear(top: float, bm: float, z: np.ndarray, parts: list[tuple[float, float, int]]):
-    """FR-WF-7: cut the measured span [bm, top] off every part it enters, keeping the side with more points.
-    (top, bm, cut, alive)."""
-    cut = False
-    for _ in range(len(parts) + 1):
-        hits = [(zl, zh) for zl, zh, _ in parts if zl < top - EPS and zh > bm + EPS]
-        if not hits:
-            return top, bm, cut, True
-        zl, zh = hits[0]
-        below = int((z <= zl).sum())
-        above = int((z >= zh).sum())
-        if below == above == 0:
-            return top, bm, True, False
-        cut = True
-        if below > above or (below == above and zl - bm > top - zh):
-            top, bm = zl, min(bm, zl)
+def free_layers(z: np.ndarray, parts: list[tuple[float, float, int]]
+                ) -> tuple[list[tuple[float, float, np.ndarray]], np.ndarray]:
+    """FR-WF-7: the z intervals of a cell's column left free by the parts over it, as
+    (low bound, high bound, mask of the returns in it) for every interval holding returns,
+    bottom up, and the mask of returns inside a part's z range. Returns above and below a
+    part become separate columns, so the cut-back never drops a measured side."""
+    merged: list[list[float]] = []
+    for zl, zh, _ in sorted(parts):
+        if merged and zl <= merged[-1][1] + EPS:
+            merged[-1][1] = max(merged[-1][1], zh)
         else:
-            bm, top = zh, max(top, zh)
-    raise RuntimeError("FR-WF-7: cut-back did not converge")  # cannot happen: each cut clears one part
+            merged.append([zl, zh])
+    edges = [-math.inf] + [b for iv in merged for b in iv] + [math.inf]
+    blocked = np.zeros(len(z), dtype=bool)
+    for zl, zh in merged:
+        blocked |= (z > zl + EPS) & (z < zh - EPS)
+    out = []
+    for lo, hi in zip(edges[::2], edges[1::2]):
+        m = ~blocked & (z >= lo - EPS) & (z <= hi + EPS)
+        if m.any():
+            out.append((lo, hi, m))
+    return out, blocked
 
 
-def _objects(st: Structure, cells: list[WaterfallCell], cell: float) -> list[WaterfallObject]:
-    """FR-WF-5: 4-connected cells with overlapping levels form one object on the structure's lattice."""
-    cells = sorted(cells, key=lambda c: (c.i, c.j))
-    at = {(c.i, c.j): n for n, c in enumerate(cells)}
+def split_gaps(z: np.ndarray, layer: tuple[float, float, np.ndarray], gap: float
+               ) -> list[tuple[float, float, np.ndarray]]:
+    """FR-WF-3: a free layer whose returns leave a vertical gap longer than `gap` is two layers, split at
+    the middle of the gap. A return from below shows the beam crossed the gap, so it is observed free;
+    the upper layer's hang (at most waterfall.hang_max, under half the gap) never reaches the split."""
+    lo, hi, m = layer
+    idx = np.flatnonzero(m)
+    zs = np.sort(z[idx])
+    cuts = [float((a + b) / 2) for a, b in itertools.pairwise(zs) if b - a > gap]
+    if not cuts:
+        return [layer]
+    edges = [lo, *cuts, hi]
+    out = []
+    for a, b in itertools.pairwise(edges):
+        sub = np.zeros(len(z), dtype=bool)
+        sub[idx] = (z[idx] >= a) & (z[idx] < b) if b < hi else (z[idx] >= a)
+        if sub.any():
+            out.append((a, b, sub))
+    return out
+
+
+def _objects(st: Structure, pl: Placement, cells: list[WaterfallCell], cell: float) -> list[WaterfallObject]:
+    """FR-WF-5: 4-connected cells with overlapping levels form one object on the structure's lattice.
+    A plan cell cut into layers by a part (FR-WF-7) has one cell per layer; two layers of one plan
+    cell never join the same object, so each object keeps one cell per plan square. Joins run in
+    (i, j, bottom) order."""
+    cells = sorted(cells, key=lambda c: (c.i, c.j, c.bottom))
+    at: dict[tuple[int, int], list[int]] = {}
+    for n, c in enumerate(cells):
+        at.setdefault((c.i, c.j), []).append(n)
     parent = list(range(len(cells)))
+    plan = [{(c.i, c.j)} for c in cells]
 
     def find(x: int) -> int:
         while parent[x] != x:
@@ -220,20 +262,23 @@ def _objects(st: Structure, cells: list[WaterfallCell], cell: float) -> list[Wat
 
     for n, c in enumerate(cells):
         for di, dj in ((1, 0), (0, 1)):
-            m = at.get((c.i + di, c.j + dj))
-            if m is not None and min(c.top, cells[m].top) - max(c.bottom, cells[m].bottom) > EPS:
+            for m in at.get((c.i + di, c.j + dj), []):
+                if min(c.top, cells[m].top) - max(c.bottom, cells[m].bottom) <= EPS:
+                    continue
                 ra, rb = find(n), find(m)
-                if ra != rb:
-                    parent[max(ra, rb)] = min(ra, rb)
+                if ra == rb or plan[ra] & plan[rb]:
+                    continue
+                lo, hi = min(ra, rb), max(ra, rb)
+                parent[hi] = lo
+                plan[lo] |= plan[hi]
     groups: dict[int, list[WaterfallCell]] = {}
     for n, c in enumerate(cells):
         groups.setdefault(find(n), []).append(c)
     unknown = st.family in UNKNOWN
-    pl = st.placement
     out = []
     for g in groups.values():
         first = g[0]
-        oid = stable_id("wf", st.id, first.i, first.j, len(g))
+        oid = stable_id("wf", st.id, first.i, first.j, round(first.bottom, 3), len(g))
         out.append(WaterfallObject(oid, None if unknown else st.id, "unknown" if unknown else "child",
                                    pl.x, pl.y, pl.heading, cell, g, measured(sum(c.points for c in g))))
     return sorted(out, key=lambda o: o.id)

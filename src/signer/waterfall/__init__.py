@@ -27,19 +27,26 @@ from signer.evidence.types import Cluster, Evidence, Label
 from signer.model import parts as P
 from signer.model.points import PointSet
 from signer.model.provenance import measured
-from signer.model.schema import Exclusion, Placement, Road, Structure
+from signer.model.schema import Exclusion, Placement, Road, Structure, WaterfallObject
 from signer.model.serialize import stable_id
 from signer.rules.book import RuleBook, default_book
 from signer.waterfall import params
-from signer.waterfall.build import StructureStats, build_objects, cell_size, is_sparse
-from signer.waterfall.geometry import Obstacles, in_columns, near_distance
+from signer.waterfall.build import StructureStats, build_objects, cell_size, is_sparse, lattice
+from signer.waterfall.geometry import Obstacles, in_columns, near_distance, separation
 
-__all__ = ["SPARSE_POINT", "WaterfallResult", "explained", "run"]
+__all__ = ["LOGGED_CLUSTER", "LOGGED_POINT", "NO_CELLS", "PART_BAND", "SEAM", "SPARSE_POINT", "WaterfallResult",
+           "explained", "run"]
 
 ORPHAN = "FR-WF-6:orphan"
 
 
 SPARSE_POINT = "FR-WF-2:sparse_point"
+PART_BAND = "FR-WF-7:part_band"
+SEAM = "FR-PL-2:seam"
+NO_CELLS = "FR-WF-2:no_cells"
+DETACHED = "FR-WF-5:detached"
+LOGGED_POINT = (SPARSE_POINT, PART_BAND)  # one-return exclusions of stage 8
+LOGGED_CLUSTER = (SEAM, NO_CELLS)  # whole static clusters left out by stage 8
 
 
 @dataclass
@@ -50,7 +57,9 @@ class WaterfallResult:
 
 
 def run(points: PointSet, evidence: Evidence, structures: list[Structure], book: RuleBook | None = None, *,
-        roads: list[Road] | None = None) -> WaterfallResult:
+        roads: list[Road] | None = None, aoi=None) -> WaterfallResult:
+    """`aoi`: the unit AOI as a shapely polygon in the unit frame. Unknown structures whose lattice
+    would leave it lie on a unit seam (FR-PL-2) and are left to the neighbouring unit."""
     book = book or default_book()
     xyz = points.xyz
     static = evidence.label == Label.STATIC
@@ -66,13 +75,20 @@ def run(points: PointSet, evidence: Evidence, structures: list[Structure], book:
             out.append(orphan_structure(cl, xyz, out, roads))
     out.sort(key=lambda s: s.id)
 
+    cell = cell_size(book, evidence.density_overhead)
+    left: list[Exclusion] = []
+    if aoi is not None:  # FR-PL-2, FR-SV-8
+        seam = [st for st in out if on_seam(st, structure_points(st, clusters, static), xyz, cell, aoi)]
+        left += cluster_exclusions(seam, clusters, "out_of_scope", SEAM)
+        out = [st for st in out if st not in seam]
+
     templates = {st.id: P.structure_prisms(st) for st in out}
     obstacles = Obstacles([pr for st in out for pr in templates[st.id]])
-    cell = cell_size(book, evidence.density_overhead)
     sparse = is_sparse(book, evidence.density_overhead, cell)
     explain = params.value(book, params.EXPLAIN)
 
     stats: dict[str, StructureStats] = {}
+    detached: list[Structure] = []
     for st in out:
         idx = structure_points(st, clusters, static)
         if templates[st.id] and len(idx):  # FR-WF-1
@@ -80,24 +96,95 @@ def run(points: PointSet, evidence: Evidence, structures: list[Structure], book:
         objs, stt = build_objects(st, idx, xyz, holdout, obstacles, evidence.context, cell, sparse, book)
         st.waterfall = objs
         stats[st.id] = stt
+        if templates[st.id]:
+            st.waterfall = [o for o in objs if touches(o, templates[st.id], cell)]
+            detached += [detached_structure(st, o, evidence) for o in objs if o not in st.waterfall]
         for obj in objs:
             for pr in P.waterfall_columns(obj, st.id):
                 obstacles.add(pr)
-    cov = coverage(xyz, evidence, out, stats, book)
-    return WaterfallResult(out, cov, sparse_exclusions(xyz, evidence, out, stats, book))
+    out = sorted(out + detached, key=lambda s: s.id)
+    templates.update({st.id: [] for st in detached})
+    empty = [st for st in out if not templates[st.id] and not any(o.cells for o in st.waterfall)]
+    left += cluster_exclusions(empty, clusters, "noise", NO_CELLS)  # AC-H1: nothing to mesh
+    out = [st for st in out if st not in empty]
+    left += left_out_exclusions(xyz, evidence, out, stats, book)
+    cov = coverage(xyz, evidence, out, stats, book, left)
+    return WaterfallResult(out, cov, sorted(left, key=lambda e: e.id))
 
 
-def sparse_exclusions(xyz: np.ndarray, evidence: Evidence, structures: list[Structure],
-                      stats: dict[str, StructureStats], book: RuleBook) -> list[Exclusion]:
-    """One noise exclusion per static return that FR-WF-2 left out and nothing else explains (AC-H8)."""
-    idx = np.array(sorted({int(k) for s in stats.values() for k in s.sparse_idx}), dtype=np.int64)
-    if not len(idx):
-        return []
-    templ, wf = explained(xyz[idx], structures, book)
+def touches(obj: WaterfallObject, prisms: list[P.Prism], cell: float) -> bool:
+    """FR-WF-5, D-022: a child touches its parent when a column comes within one cell of a template part."""
+    cols = P.waterfall_columns(obj, "")
+    bounds = [pr.bounds() for pr in prisms]
+    for col in cols:
+        clo, chi = col.bounds()
+        for pr, (lo, hi) in zip(prisms, bounds):
+            if np.any(clo > hi + cell) or np.any(chi < lo - cell):
+                continue
+            if separation(col, pr) <= cell:
+                return True
+    return False
+
+
+def detached_structure(parent: Structure, obj: WaterfallObject, evidence: Evidence) -> Structure:
+    """FR-WF-5: a residual object of a templated structure that touches none of its parts has no
+    known support, so it is its own UNK-OH (mostly over the travel envelope) or UNK-RS structure,
+    flagged with the structure it was found beside. It keeps its cells on the parent's lattice."""
+    cols = P.waterfall_columns(obj, "")
+    ctr = np.array([np.mean(pr.vertices(), axis=0) for pr in cols])
+    env = np.nan_to_num(evidence.context.envelope.sample(ctr[:, 0], ctr[:, 1]), nan=0.0) > 0.5
+    family = "UNK-OH" if env.mean() >= 0.5 else "UNK-RS"
+    pl = parent.placement
+    cx, cy = round(float(ctr[:, 0].mean()), 3), round(float(ctr[:, 1].mean()), 3)
+    placement = Placement(cx, cy, pl.heading, list(pl.road_ids), pl.road_heading, pl.skew, None, None, obj.prov)
+    moved = copy.deepcopy(obj)
+    moved.parent_id, moved.kind = None, "unknown"
+    return Structure(stable_id("st", family, obj.id), family, placement, waterfall=[moved],
+                     flags=[DETACHED, f"{DETACHED}:{parent.id}"], prov=obj.prov)
+
+
+def on_seam(st: Structure, idx: np.ndarray, xyz: np.ndarray, cell: float, aoi) -> bool:
+    """FR-PL-2: an untemplated structure whose waterfall lattice (the bounding rectangle of the cells
+    its returns fall in, which holds every column and manifold fill) leaves the unit AOI."""
+    if st.spans or not len(idx):
+        return False
+    import shapely
+
+    pl = lattice(st, cell)
+    a, b = pl.to_local(xyz[idx, 0], xyz[idx, 1])
+    i0, i1 = np.floor(a.min() / cell), np.floor(a.max() / cell) + 1
+    j0, j1 = np.floor(b.min() / cell), np.floor(b.max() / cell) + 1
+    x, y = pl.to_unit(np.array([i0, i1, i1, i0]) * cell, np.array([j0, j0, j1, j1]) * cell)
+    inside = shapely.contains_xy(aoi, x, y) | shapely.intersects_xy(aoi.boundary, x, y)
+    return not bool(inside.all())
+
+
+def cluster_exclusions(structures: list[Structure], clusters: dict[str, Cluster], reason: str,
+                       flag: str) -> list[Exclusion]:
+    """One exclusion per static cluster of structures left out whole, with its reason (AC-H8)."""
     out = []
-    for k in idx[~(templ | wf)]:
-        p = tuple(round(float(v), 3) for v in xyz[k])
-        out.append(Exclusion(stable_id("ex", "noise", *p), "noise", 1, p, p + p, [SPARSE_POINT]))
+    for st in structures:
+        for cid in sorted(st.cluster_ids):
+            cl = clusters.get(cid)
+            if cl is not None:
+                out.append(Exclusion(cl.id, reason, len(cl.index), cl.centroid, cl.bbox, [flag]))
+    return out
+
+
+def left_out_exclusions(xyz: np.ndarray, evidence: Evidence, structures: list[Structure],
+                        stats: dict[str, StructureStats], book: RuleBook) -> list[Exclusion]:
+    """One noise exclusion per static return that stage 8 left out and nothing else explains (AC-H8):
+    returns of cells FR-WF-2 rejects (`FR-WF-2:sparse_point`), and returns inside the height range of a
+    template part reaching into their cell, where no column may stand (`FR-WF-7:part_band`)."""
+    out = []
+    for flag, attr in ((SPARSE_POINT, "sparse_idx"), (PART_BAND, "dropped_idx")):
+        idx = np.array(sorted({int(k) for s in stats.values() for k in getattr(s, attr)}), dtype=np.int64)
+        if not len(idx):
+            continue
+        templ, wf = explained(xyz[idx], structures, book)
+        for k in idx[~(templ | wf)]:
+            p = tuple(round(float(v), 3) for v in xyz[k])
+            out.append(Exclusion(stable_id("ex", "noise", *p), "noise", 1, p, p + p, [flag]))
     return sorted(out, key=lambda e: e.id)
 
 
@@ -171,7 +258,10 @@ def explained(xyz: np.ndarray, structures: list[Structure], book: RuleBook | Non
 
 
 def coverage(xyz: np.ndarray, evidence: Evidence, structures: list[Structure], stats: dict[str, StructureStats],
-             book: RuleBook) -> dict:
+             book: RuleBook, left_out: list[Exclusion] | None = None) -> dict:
+    """FR-WF-8: static returns explained by templates, rendered as waterfall, and left out by reason:
+    `sparse_cell` and `part_band` (one-return exclusions), `seam` and `no_cells` (whole clusters), and
+    `unlogged` for anything else."""
     idx = np.flatnonzero(evidence.label == Label.STATIC)
     templ, wf = explained(xyz[idx], structures, book)
     ok = templ | wf
@@ -180,17 +270,20 @@ def coverage(xyz: np.ndarray, evidence: Evidence, structures: list[Structure], s
     over = np.isfinite(has) & (has >= lo) & (has <= hi)
     n = len(idx)
 
-    reasons = {"sparse_cell": 0, "dropped_cell": 0, "cut": 0}
-    left = set(idx[~ok].tolist())
-    sparse = {int(k) for s in stats.values() for k in s.sparse_idx}
-    dropped = {int(k) for s in stats.values() for k in s.dropped_idx}
-    for k in left:
-        if k in sparse:
-            reasons["sparse_cell"] += 1
-        elif k in dropped:
-            reasons["dropped_cell"] += 1
-        else:
-            reasons["cut"] += 1
+    left_out = left_out or []
+    points = {flag: {tuple(e.centroid) for e in left_out if flag in e.flags} for flag in LOGGED_POINT}
+    whole = {flag: {e.id for e in left_out if flag in e.flags} for flag in LOGGED_CLUSTER}
+    cluster_of = {}
+    for c in evidence.static:
+        for k in c.index:
+            cluster_of[int(k)] = c.id
+    names = {SPARSE_POINT: "sparse_cell", PART_BAND: "part_band", SEAM: "seam", NO_CELLS: "no_cells"}
+    reasons = {name: 0 for name in names.values()} | {"unlogged": 0}
+    for k in idx[~ok].tolist():
+        p = tuple(round(float(v), 3) for v in xyz[k])
+        why = next((f for f in LOGGED_CLUSTER if cluster_of.get(k) in whole[f]), None)
+        why = why or next((f for f in LOGGED_POINT if p in points[f]), None)
+        reasons[names[why] if why else "unlogged"] += 1
 
     def share(a: int, b: int) -> float:
         return round(a / b, 6) if b else 1.0

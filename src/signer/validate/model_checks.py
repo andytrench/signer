@@ -32,11 +32,15 @@ def model_overlaps(model: SignerModel) -> list[str]:
 
 def aoi_polygon(model: SignerModel, densify: int = 32) -> Polygon:
     """The unit AOI (lon/lat box) as a polygon in the unit frame, edges densified."""
-    w, s, e, n = model.unit.aoi_lonlat
+    return aoi_polygon_of(model.unit.aoi_lonlat, model.frame, densify)
+
+
+def aoi_polygon_of(aoi_lonlat, frame, densify: int = 32) -> Polygon:
+    w, s, e, n = aoi_lonlat
     t = np.linspace(0.0, 1.0, densify, endpoint=False)
     lon = np.concatenate([w + (e - w) * t, np.full_like(t, e), e - (e - w) * t, np.full_like(t, w)])
     lat = np.concatenate([np.full_like(t, s), s + (n - s) * t, np.full_like(t, n), n - (n - s) * t])
-    x, y = model.frame.to_unit(lon, lat)
+    x, y = frame.to_unit(lon, lat)
     return Polygon(np.column_stack([x, y]))
 
 

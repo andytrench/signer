@@ -183,4 +183,8 @@ def label_cluster(cl: Cluster, xyz: np.ndarray, wire_ok: bool, book) -> Label:
                     and f["multi_return"] >= params.value(book, "vegetation.multi_return_min"))))
             or f["hull_area"] > params.value(book, "veg.canopy_area")):
         return Label.VEGETATION
+    # leaf-off stems and bare crowns: tall, not structured, standing inside a stand of canopy
+    if (not f["structured"] and cl.envelope_share < 0.5 and cl.has_max >= params.value(book, "veg.forest_height")
+            and f.get("veg_canopy", 0.0) >= params.value(book, "veg.forest_share")):
+        return Label.VEGETATION
     return Label.STATIC

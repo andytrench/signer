@@ -9,7 +9,7 @@ import math
 import numpy as np
 from scipy.optimize import linprog
 
-from signer.model.parts import Prism
+from signer.model.parts import Prism, _edges
 from signer.model.schema import WaterfallObject
 
 PLAN_EPS = 1e-6  # a part must reach this far into a cell's plan square to count as over or under it
@@ -27,6 +27,19 @@ def near_distance(xyz: np.ndarray, prisms: list[Prism], reach: float) -> np.ndar
         if len(idx):
             out[idx] = np.minimum(out[idx], pr.signed_distance(xyz[idx]))
     return out
+
+
+def separation(a: Prism, b: Prism) -> float:
+    """Largest gap between two convex prisms over the separating axes (face normals of both and
+    edge cross products): a lower bound of their distance, exact for face-to-face gaps, and <= 0
+    when they touch or overlap. Unlike `parts.overlap_depth`, it never short-cuts on bounding boxes,
+    whose gap understates the distance to a long member at an angle (FR-WF-5, AC-H4)."""
+    va, vb = a.vertices(), b.vertices()
+    cr = np.cross(_edges(a)[:, None, :], _edges(b)[None, :, :]).reshape(-1, 3)
+    nrm = np.linalg.norm(cr, axis=1)
+    ax = np.vstack([a.planes()[0], b.planes()[0], cr[nrm > 1e-9] / nrm[nrm > 1e-9, None]])
+    pa, pb = va @ ax.T, vb @ ax.T
+    return float(np.max(np.maximum(pb.min(0) - pa.max(0), pa.min(0) - pb.max(0))))
 
 
 class Obstacles:

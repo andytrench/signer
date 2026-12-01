@@ -108,6 +108,7 @@ def _grow_vegetation(clusters: list[Cluster], cand: np.ndarray, xyz: np.ndarray,
             r = row[cl.index]
             cl.features["veg_contact"] = float(index.contact(xyz[r]).mean())
             cl.features["veg_under"] = float(index.under(xyz[r]).mean())
+            cl.features["veg_canopy"] = float(index.canopy(xyz[r]).mean())
             cl.label = label_cluster(cl, xyz[r], False, book)
             changed |= cl.label != Label.STATIC
         if not changed:

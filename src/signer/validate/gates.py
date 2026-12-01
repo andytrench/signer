@@ -26,6 +26,7 @@ from signer.validate.model_checks import aoi_violations, overlap_violations
 from signer.validate.references import SiteReferences, load_references
 from signer.validate.report import GateReport, GateResult
 from signer.validate.solid import solid_violations
+from signer.waterfall.geometry import separation
 
 CAP = 200
 
@@ -37,9 +38,13 @@ EXPLAIN_TEMPLATE = 0.3  # m, AC-H8 distance to a template prism
 EXPLAIN_COLUMN_Z = 0.1  # m, AC-H8 vertical slack on waterfall columns
 VEHICLE_PLAN = 1.5  # m, AC-H9 plan distance to a listed vehicle
 NEAR_TOP = 0.5  # m, AC-A1 held-out point within this of the span top
+A10_MIN_HELDOUT = 2  # held-out returns a waterfall cell needs to count in AC-A10 (one return is not a top)
+A10_ABOVE = 1.0  # m, AC-A10 held-out returns up to this far above a cell top count as its returns
 TOP_CELL = 0.5  # m, AC-A1 plan cell keeping its highest return
 BELOW_FLOOR = "FR-SG-8:below_floor"
-LOGGED_POINT = "FR-WF-2:sparse_point"  # AC-H8: a return left out with a logged reason (noise)
+# AC-H8: returns and static clusters left out by stage 8 with a logged reason
+LOGGED_POINT = ("FR-WF-2:sparse_point", "FR-WF-7:part_band")
+LOGGED_CLUSTER = ("FR-PL-2:seam", "FR-WF-2:no_cells")
 SUPPORT_PARTS = ("support_leg", "footing")
 OVERHEAD = ("OH-TRUSS", "OH-TUBE", "OH-CANT", "OH-BFLY", "OH-BRDG", "OH-TOLL", "OH-DMS", "TP-CANOPY", "BB", "UNK-OH")
 
@@ -388,7 +393,7 @@ def gate_h4(model: SignerModel, by_st, surface: FastGrid | None) -> GateResult:
             cols = [p for p in sparts if p.waterfall and p.element is obj]
             pool = cols + parents
             reach = max(CONTACT, obj.cell)  # D-022: lateral contact is resolved to one cell
-            touch = any(P.overlap_depth(pool[i].prism, pool[j].prism) >= -reach
+            touch = any(separation(pool[i].prism, pool[j].prism) <= reach
                         for i, j in box_pairs(pool, pad=reach) if i < len(cols) <= j)
             if not touch:
                 viol.append(f"AC-H4:child_detached:{obj.id}:{obj.parent_id}")
@@ -515,11 +520,15 @@ def _explain(model: SignerModel, parts: list[Part], points, evidence) -> dict | 
             bot = np.array([c.bottom for c in obj.cells])[k[hit]]
             z = xyz[rest[hit], 2]
             ok[rest[hit][(z >= bot - EXPLAIN_COLUMN_Z) & (z <= top + EXPLAIN_COLUMN_Z)]] = True
-    logged = np.array([e.centroid for e in model.exclusions if LOGGED_POINT in e.flags], dtype=float).reshape(-1, 3)
+    logged = np.array([e.centroid for e in model.exclusions if set(LOGGED_POINT) & set(e.flags)],
+                      dtype=float).reshape(-1, 3)
     if len(logged) and len(xyz):
         rest = np.flatnonzero(~ok)
         d, _ = cKDTree(logged).query(xyz[rest])
         ok[rest[d <= 1e-3]] = True
+    left = {e.id for e in model.exclusions if set(LOGGED_CLUSTER) & set(e.flags)}
+    if left and len(xyz):
+        ok |= np.array([c in left for c in cid], dtype=bool)
     return {"index": idx, "xyz": xyz, "cluster": np.array(cid, dtype=object), "band": np.array(band, dtype=object),
             "explained": ok}
 
@@ -805,30 +814,55 @@ def gate_a7(model, refs, matches) -> GateResult:
                     "reference": len(ref_oh), "model": len(mod_oh), "reviewed": refs.structures_reviewed})
 
 
+def _wf_top(z: np.ndarray, small: float) -> float:
+    """FR-WF-3 top of a cell's returns: the maximum below `small` returns, else the 95th percentile."""
+    return float(z.max()) if len(z) < small else float(np.percentile(z, 95))
+
+
 def gate_a10(model: SignerModel, points, evidence) -> GateResult:
-    """Per waterfall cell, p95 of held-out returns against the cell top (D-011)."""
+    """Waterfall tops against held-out returns in the same cells (D-011). Published cell levels use
+    every return, so per cell the top is re-derived from its kept returns by FR-WF-3 (quantized up)
+    and compared with the FR-WF-3 top of its held-out returns, both from the returns in the cell's
+    column (z from bottom - 0.1 m to top + A10_ABOVE). Only cells with at least one kept and
+    A10_MIN_HELDOUT held-out returns count; attached cells are skipped (their top is a part's
+    underside, D-010) and a cut top bounds the training top."""
+    from signer.solids.floor import quantize_up
+    from signer.waterfall import params as wfp
+
     h = _holdout(points, evidence)
     if h is None:
         return _skip("AC-A10", False, "no held-out points")
-    xyz = points.xyz[h]
-    r = []
+    lab = np.asarray(evidence.label)
+    held = points.xyz[h]
+    kept = points.xyz[~np.asarray(evidence.holdout, dtype=bool) & (lab == int(Label.STATIC))]
+    small = wfp.value(None, wfp.SMALL_CELL)
+    r, skipped_sparse, attached = [], 0, 0
     for st in model.structures:
         for obj in st.waterfall:
-            k = _cell_lookup(obj, xyz)
-            hit = np.flatnonzero(k >= 0)
-            if not len(hit):
-                continue
-            top = np.array([c.top for c in obj.cells])
-            bot = np.array([c.bottom for c in obj.cells])
-            kk = k[hit]
-            z = xyz[hit, 2]
-            keep = (z >= bot[kk] - EXPLAIN_COLUMN_Z) & (z <= top[kk] + 1.0)
-            kk, z = kk[keep], z[keep]
-            for cell in np.unique(kk):
-                r.append(float(np.percentile(z[kk == cell], 95)) - float(top[cell]))
+            kh, kk = _cell_lookup(obj, held), _cell_lookup(obj, kept)
+            for n, c in enumerate(obj.cells):
+                zh = held[kh == n, 2]
+                if not len(zh):
+                    continue
+                if "FR-WF-5:attached" in c.flags:
+                    attached += 1
+                    continue
+                zk = kept[kk == n, 2]
+                zh = zh[(zh >= c.bottom - EXPLAIN_COLUMN_Z) & (zh <= c.top + A10_ABOVE)]
+                zk = zk[(zk >= c.bottom - EXPLAIN_COLUMN_Z) & (zk <= c.top + EXPLAIN_COLUMN_Z)]
+                if not len(zk) or len(zh) < A10_MIN_HELDOUT:
+                    skipped_sparse += 1
+                    continue
+                top = float(quantize_up(_wf_top(zk, small)))
+                if "FR-WF-7:cut" in c.flags:
+                    top = min(top, c.top)
+                r.append(_wf_top(zh, small) - top)
+    values = {"cells": len(r), "skipped_without_kept_or_sparse": skipped_sparse, "skipped_attached": attached,
+              "min_heldout": A10_MIN_HELDOUT, "target": TARGETS["AC-A10"]}
     if not r:
-        return _skip("AC-A10", False, "no held-out points in waterfall cells")
+        return _skip("AC-A10", False, "no waterfall cell holds both kept and held-out returns", values)
     rms = _rms(r)
     t = TARGETS["AC-A10"]
+    values.update(rms=round(rms, 4), median_abs=round(float(np.median(np.abs(r))), 4))
     return _result("AC-A10", False, rms <= t, f"waterfall top RMS {rms:.3f} m over {len(r)} cells (target {t} m)",
-                   {"rms": round(rms, 4), "cells": len(r), "target": t})
+                   values)

@@ -42,6 +42,25 @@ def plan_cover(obj, poly_uv, placement, n=40):
     return np.array([(int(p), int(q)) in cells for p, q in zip(i, j, strict=True)])
 
 
+def cell_v(obj, cell, placement) -> tuple[float, float]:
+    """A cell's v range in the structure frame (the object's lattice may be offset from it)."""
+    c, s = math.cos(obj.heading), math.sin(obj.heading)
+    a, b = (cell.i + 0.5) * obj.cell, (cell.j + 0.5) * obj.cell
+    _, v = placement.to_local(obj.x + a * c - b * s, obj.y + a * s + b * c)
+    return float(v) - obj.cell / 2, float(v) + obj.cell / 2
+
+
+def test_fr_wf_2_templated_lattice_centred_on_span_axis(bracket_run):
+    """FR-WF-2: a templated structure's cells line up with its span, centred on the span axis."""
+    r, _, _ = bracket_run
+    st, objs = objects(r, "syn_tube")
+    for obj in objs:
+        assert obj.heading == pytest.approx(st.placement.heading)
+        for cell in obj.cells:
+            v0, _ = cell_v(obj, cell, st.placement)
+            assert (v0 / obj.cell + 0.5) == pytest.approx(round(v0 / obj.cell + 0.5), abs=1e-6)
+
+
 def edge_problems(mesh) -> list[str]:
     """FR-SV-1, FR-SV-2: every directed edge once, its reverse once."""
     directed = Counter()
@@ -77,15 +96,20 @@ def test_fr_wf_5_d010_bracket_attached_to_tube_underside(bracket_run):
     sp = tube.spans[0]
     under = sp.top_z - sp.depth
     assert st.placement == tube.placement
-    attached = 0
+    from signer.waterfall.geometry import Obstacles
+
+    tube_parts = Obstacles(P.structure_prisms(st))
+    attached = central = 0
     for obj in objs:
         for cell in obj.cells:
-            v0, v1 = cell.j * obj.cell, (cell.j + 1) * obj.cell
+            v0, v1 = cell_v(obj, cell, st.placement)
             if v0 < sp.depth / 2 and v1 > -sp.depth / 2:  # the cell lies right under the tube
                 assert "FR-WF-5:attached" in cell.flags
-                assert cell.top == pytest.approx(under, abs=1e-6)
+                underside = tube_parts.over_cell(obj.x, obj.y, obj.heading, obj.cell, cell.i, cell.j)[0][0]
+                assert cell.top == pytest.approx(underside, abs=1e-6)
+                central += v0 <= 0.0 <= v1 and cell.top == pytest.approx(under, abs=1e-6)
                 attached += 1
-    assert attached >= 2
+    assert attached >= 2 and central >= 1
 
 
 def test_fr_wf_7_bracket_columns_clear_of_tube(bracket_run):
@@ -97,8 +121,9 @@ def test_fr_wf_7_bracket_columns_clear_of_tube(bracket_run):
             assert all(P.overlap_depth(col, pr) <= OVERLAP for pr in prisms), col.mesh_id
 
 
-def test_fr_wf_7_column_through_tube_cut_to_side_with_more_points(scene, evidence, structures, book):
-    """A column with returns below and above the tube keeps the lower side (more returns), cut at the underside."""
+def test_fr_wf_7_column_through_tube_cut_into_layers(scene, evidence, structures, book):
+    """A column with returns below and above the tube becomes two layers: the lower one attached at the
+    tube underside, the upper one standing on the tube top. No measured side is dropped (AC-H8)."""
     tube = scene.truth.structure("syn_tube")
     sp = tube.spans[0]
     under = sp.top_z - sp.depth
@@ -106,17 +131,35 @@ def test_fr_wf_7_column_through_tube_cut_to_side_with_more_points(scene, evidenc
            for z in [*np.arange(under - 1.2, under - 0.35, 0.1), *np.arange(sp.top_z + 0.4, sp.top_z + 0.65, 0.1)]]
     loc = np.array(loc)
     x, y = tube.placement.to_unit(loc[:, 0], loc[:, 1])
-    pts, evd, sts = inject(scene, evidence, structures, "syn_tube", np.column_stack([x, y, loc[:, 2]]))
+    xyz = np.column_stack([x, y, loc[:, 2]])
+    pts, evd, sts = inject(scene, evidence, structures, "syn_tube", xyz)
     r = wf.run(pts, evd, sts, book, roads=scene.truth.roads)
     st, objs = objects(r, "syn_tube")
-    cells = [c for o in objs for c in o.cells if c.i in (-19, -18) and c.j in (-1, 0)]
-    assert len(cells) == 4
-    for c in cells:
+    lu, lv = st.placement.to_local(xyz[:, 0], xyz[:, 1])
+
+    def holds_injected(o, c):
+        cu, cv = (c.i + 0.5) * o.cell, (c.j + 0.5) * o.cell
+        x0, y0 = o.x + cu * math.cos(o.heading) - cv * math.sin(o.heading), \
+            o.y + cu * math.sin(o.heading) + cv * math.cos(o.heading)
+        u0, v0 = st.placement.to_local(x0, y0)
+        return bool(np.any((np.abs(lu - u0) <= o.cell / 2) & (np.abs(lv - v0) <= o.cell / 2)))
+
+    mine = [c for o in objs for c in o.cells if holds_injected(o, c)]
+    lower = [c for c in mine if c.top <= under + 1e-6]
+    upper = [c for c in mine if c.bottom >= sp.top_z - 1e-6]
+    assert lower and upper and len(lower) == len(upper)
+    for c in lower:
         assert "FR-WF-7:cut" in c.flags and "FR-WF-5:attached" in c.flags
         assert c.top == pytest.approx(under, abs=1e-6)
         assert c.bottom < under - 1.2
+    for c in upper:
+        assert "FR-WF-7:cut" in c.flags and c.bottom == pytest.approx(sp.top_z, abs=0.06)
+    covered = np.any([in_columns(xyz, o, 0.1) for o in objs], axis=0)
+    assert covered.all()
     assert r.coverage["structures"]["syn_tube"]["cut"] >= 4
-    assert r.coverage["unexplained_reasons"]["cut"] >= 12
+    assert r.coverage["unexplained_reasons"]["unlogged"] == 0
+    for o in objs:  # FR-WF-5: each object keeps one cell per plan square
+        assert len({(c.i, c.j) for c in o.cells}) == len(o.cells)
     prisms = P.structure_prisms(st)
     for o in objs:
         for col in P.waterfall_columns(o, st.id):

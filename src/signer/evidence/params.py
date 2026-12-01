@@ -63,6 +63,9 @@ DEFAULTS: dict[str, float] = {
     "veg.structured_points": 20.0,  # count
     "veg.structured_linearity": 0.9,  # ratio
     "veg.structured_scatter": 0.05,  # ratio
+    "veg.forest_radius": 5.0,  # m, half-width of the plan window around a cluster judged for canopy (FR-EV-3)
+    "veg.forest_share": 0.5,  # ratio: mean share of that window's 1 m cells holding vegetation
+    "veg.forest_height": 4.0,  # m HAS: an unstructured roadside cluster reaching this high in canopy is a tree
     "vehicle.underside_max": 4.0,  # m, lowest return of a single-strip vehicle seen from above (a trailer roof)
     "vehicle.width_min": 1.0,  # m, narrower road-level clusters are barriers or kerbs, not vehicles
     "holdout.block": 3.0,  # D-011

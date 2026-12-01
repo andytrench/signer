@@ -9,7 +9,11 @@ and lower-chord returns at least `classify.box_depth_min` below the top,
 `OH-TUBE` when it is one member no wider than `classify.tube_max`. Everything
 else over the envelope is `UNK-OH`, everything beside it `UNK-RS`, each with a
 second-family guess where the shape suggests one (D-001: only OH-TRUSS and
-OH-TUBE are templated). Hints only adjust confidence.
+OH-TUBE are templated). Hints only adjust confidence, with one exception
+(D-018): a truss body matched to a toll hint (`highway=toll_gantry`, or a
+gantry tagged `toll=yes`) is `OH-TOLL`, templated by its truss body
+(`schema.TEMPLATE_OF`); a plain `man_made=gantry` is also used for sign
+bridges and stays `OH-TRUSS`.
 """
 
 from __future__ import annotations
@@ -23,6 +27,12 @@ from signer.fit.params import value
 from signer.fit.section import Section, measure, node_estimate
 
 BRIDGE_HINTS = ("gantry", "toll_gantry")
+LEVEL_BIN = 0.1  # m, z bins of the lower-chord level search
+
+
+def toll_hinted(hints) -> bool:
+    """D-018: a toll gantry hint, or a gantry hint tagged toll=yes."""
+    return any(h.kind == "toll_gantry" or (h.kind == "gantry" and h.tags.get("toll") == "yes") for h in hints)
 
 
 @dataclass
@@ -71,6 +81,9 @@ def classify(points, cand: Candidate, evidence, roads, book) -> Assessment:
             conf = 0.5 + 0.1 * columns + 0.1 * (seen == 2) + 0.1 * full + 0.1 * hinted
             conf = round(min(conf, 0.95), 3)
             second = "OH-TUBE" if fam == "OH-TRUSS" else "OH-TRUSS"
+            if fam == "OH-TRUSS" and toll_hinted(cand.hints):  # D-018
+                fam, second = "OH-TOLL", "OH-TRUSS"
+                flags.append("FR-CL-1:toll_hint")
             return Assessment(fam, conf, second, conf < review_at, True, sec, lower, flags)
         flags.append("FR-CL-1:section_unresolved")
         second = "OH-TRUSS" if sec.box else "OH-TUBE"
@@ -89,7 +102,7 @@ def _bridge_family(sec: Section, book) -> tuple[str | None, np.ndarray | None]:
     """OH-TRUSS for a box with lower-chord evidence, OH-TUBE for one compact member."""
     if sec.box:
         lower = lower_chord(sec, book)
-        if lower is not None and sec.top_z - float(np.percentile(sec.z[lower], 5)) >= value(
+        if lower is not None and sec.top_z - lower_chord_bottom(sec, lower, book) >= value(
                 book, "classify.box_depth_min"):
             return "OH-TRUSS", lower
         return None, None
@@ -113,6 +126,20 @@ def lower_chord(sec: Section, book, family: str = "OH-TRUSS") -> np.ndarray | No
     if m.sum() < 5 or len(np.unique(np.floor(sec.u[m]))) < 3:
         return None
     return m
+
+
+def lower_chord_bottom(sec: Section, lower: np.ndarray, book=None) -> float:
+    """Truss bottom (FR-FT-2): the 5th percentile of the lower returns from the lowest z
+    level (three LEVEL_BIN bins) that covers at least `fit.lower_level_share` of the best
+    level's span coverage in 1 m bins. A chord runs the whole span; equipment hanging below
+    it covers only stretches and does not deepen the truss (D-018)."""
+    z, ub = sec.z[lower], np.floor(sec.u[lower]).astype(np.int64)
+    zb = np.round(z / LEVEL_BIN).astype(np.int64)
+    levels = np.arange(int(zb.min()), int(zb.max()) + 1)
+    cov = np.array([len(np.unique(ub[np.abs(zb - lev) <= 1])) for lev in levels])
+    share = value(book, "fit.lower_level_share") / 100.0
+    lowest = int(levels[np.flatnonzero(cov >= share * cov.max())[0]])
+    return float(np.percentile(z[zb >= lowest - 1], 5))
 
 
 def _interior(sec: Section) -> tuple[float | None, float | None]:
