@@ -1,0 +1,210 @@
+"""Offline parts of scripts/fetch_fixtures.py and scripts/find_sites.py (FR-IN-1, FR-IN-5, FR-PL-1)."""
+
+import importlib.util
+import json
+import math
+import sys
+import tomllib
+from pathlib import Path
+
+import numpy as np
+import pytest
+import yaml
+from pyproj import Geod, Transformer
+
+SCRIPTS = Path(__file__).resolve().parents[2] / "scripts"
+
+
+def _load(name):
+    spec = importlib.util.spec_from_file_location(f"scripts_{name}", SCRIPTS / f"{name}.py")
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules[f"scripts_{name}"] = mod
+    spec.loader.exec_module(mod)
+    return mod
+
+
+ff = _load("fetch_fixtures")
+fs = _load("find_sites")
+
+AOI = [-71.30, 42.30, -71.29, 42.31]
+SITES = """\
+# real sites
+sites:
+  ma_a:
+    aoi_lonlat: [-71.30, 42.30, -71.29, 42.31]
+    lidar:
+      ept: https://example.invalid/a/ept.json
+      name: MA_CentralEastern_1_2021
+      year: 2021
+      quality_level: QL1
+    lidar_sha256: ''
+    osm_sha256: 'abc'  # pinned
+  ma_b:
+    aoi_lonlat: [-71.10, 42.40, -71.09, 42.41]
+    lidar: {ept: https://example.invalid/b/ept.json, name: X, year: 2019, quality_level: QL2}
+    lidar_sha256: ''
+    osm_sha256: ""
+"""
+
+
+# ----------------------------------------------------------------- fetch_fixtures
+
+
+def test_fr_in_1_pdal_pipeline_crops_ept_in_3857(tmp_path):
+    out = tmp_path / "lidar.laz"
+    p = ff.pdal_pipeline("https://example.invalid/ept.json", AOI, out, "EPSG:3857+5703")
+    reader, writer = p["pipeline"]
+    assert reader["type"] == "readers.ept" and reader["filename"] == "https://example.invalid/ept.json"
+    assert writer == {"type": "writers.las", "filename": str(out), "compression": "laszip", "minor_version": 4,
+                      "dataformat_id": 6, "a_srs": "EPSG:3857+5703", "forward": "all"}
+    nums = [float(v) for v in reader["bounds"].replace("(", "").replace(")", "").replace("[", "").replace("]", "")
+            .split(",")]
+    xmin, xmax, ymin, ymax = nums
+    t = Transformer.from_crs("EPSG:4326", "EPSG:3857", always_xy=True)
+    cx, cy = t.transform([AOI[0], AOI[2]], [AOI[1], AOI[3]])
+    assert xmin == pytest.approx(cx[0], abs=1e-3) and xmax == pytest.approx(cx[1], abs=1e-3)
+    assert ymin == pytest.approx(cy[0], abs=1e-3) and ymax == pytest.approx(cy[1], abs=1e-3)
+    json.dumps(p)
+
+
+def test_fr_in_1_ept_srs():
+    assert ff.ept_srs({"srs": {"authority": "EPSG", "horizontal": "3857", "vertical": "5703"}}) == "EPSG:3857+5703"
+    assert ff.ept_srs({"srs": {"authority": "EPSG", "horizontal": "3857"}}) == "EPSG:3857"
+    assert ff.ept_srs({"srs": {"wkt": "PROJCS[...]"}}) == "PROJCS[...]"
+    assert ff.ept_srs({}) == "EPSG:3857"
+
+
+def test_fr_in_5_overpass_query_lists_roads_and_hints():
+    q = ff.overpass_query(AOI)
+    assert q.startswith("[out:json]")
+    assert q.rstrip().endswith("out body;\n>;\nout skel qt;")
+    bbox = "(42.3000000,-71.3000000,42.3100000,-71.2900000)"
+    assert f'way["highway"~"^(motorway|motorway_link|trunk|trunk_link|primary|primary_link|secondary|' \
+           f'secondary_link|tertiary|tertiary_link)$"]{bbox};' in q
+    for tag in ('"man_made"="gantry"', '"highway"="toll_gantry"', '"barrier"="toll_booth"',
+                '"advertising"="billboard"', '"highway"="speed_camera"', '"man_made"="surveillance"',
+                '"highway"="traffic_signals"', '"highway"="street_lamp"'):
+        assert f"node[{tag}]{bbox};" in q and f"way[{tag}]{bbox};" in q
+
+
+def test_fr_pl_3_set_pins_only_fills_empty_and_keeps_order():
+    out = ff.set_pins(SITES, "ma_a", {"lidar_sha256": "1" * 64})
+    out = ff.set_pins(out, "ma_b", {"lidar_sha256": "2" * 64, "osm_sha256": "3" * 64})
+    data = yaml.safe_load(out)["sites"]
+    assert list(data) == ["ma_a", "ma_b"]
+    assert data["ma_a"]["lidar_sha256"] == "1" * 64 and data["ma_a"]["osm_sha256"] == "abc"
+    assert data["ma_b"]["lidar_sha256"] == "2" * 64 and data["ma_b"]["osm_sha256"] == "3" * 64
+    changed = [(a, b) for a, b in zip(SITES.splitlines(), out.splitlines(), strict=True) if a != b]
+    assert len(changed) == 3
+    assert out.splitlines()[0] == "# real sites"
+    # a non-empty pin is never overwritten
+    assert ff.set_pins(SITES, "ma_a", {"osm_sha256": "9" * 64}) == SITES
+    with pytest.raises(KeyError):
+        ff.set_pins(SITES, "nope", {"lidar_sha256": "x"})
+
+
+def test_fr_in_2_unit_config_loads_as_toml(tmp_path):
+    p = tmp_path / "sites.yaml"
+    p.write_text(SITES)
+    entry = ff.load_sites(p)["ma_a"]
+    cfg = tomllib.loads(ff.unit_config("ma_a", entry))
+    assert cfg["unit"] == {"site_id": "ma_a", "aoi_lonlat": AOI}
+    assert cfg["lidar"] == {"path": "data/fixtures/ma_a/lidar.laz", "name": "MA_CentralEastern_1_2021", "year": 2021,
+                            "quality_level": "QL1", "sha256": ""}
+    assert cfg["vectors"]["osm"] == {"path": "data/fixtures/ma_a/osm.json", "sha256": "abc"}
+    assert cfg["roader"] == {"enabled": False, "model": ""}
+
+
+def test_fr_pl_3_main_pins_and_writes_config_offline(tmp_path, monkeypatch):
+    (tmp_path / "tests").mkdir()
+    (tmp_path / "tests" / "sites.yaml").write_text(SITES)
+
+    def fake_lidar(entry, out):
+        out.write_bytes(b"laz")
+
+    def fake_osm(entry, out):
+        out.write_text('{"elements": []}')
+
+    monkeypatch.setattr(ff, "fetch_lidar", fake_lidar)
+    monkeypatch.setattr(ff, "fetch_osm", fake_osm)
+    assert ff.main(["--site", "ma_b", "--root", str(tmp_path)]) == 0
+    sites = yaml.safe_load((tmp_path / "tests" / "sites.yaml").read_text())["sites"]
+    assert sites["ma_b"]["lidar_sha256"] == ff.sha256_file(tmp_path / "data/fixtures/ma_b/lidar.laz")
+    assert sites["ma_a"]["lidar_sha256"] == ""
+    cfg = tomllib.loads((tmp_path / "configs/units/ma_b.toml").read_text())
+    assert cfg["lidar"]["sha256"] == sites["ma_b"]["lidar_sha256"]
+    assert ff.main(["--site", "zz", "--root", str(tmp_path)]) == 2
+
+
+# ----------------------------------------------------------------- find_sites
+
+
+def test_fr_pl_1_suggest_aoi_is_300_m_square():
+    aoi = fs.suggest_aoi(-71.25, 42.35)
+    geod = Geod(ellps="GRS80")
+    mid = (aoi[1] + aoi[3]) / 2
+    _, _, width = geod.inv(aoi[0], mid, aoi[2], mid)
+    _, _, height = geod.inv(-71.25, aoi[1], -71.25, aoi[3])
+    assert width == pytest.approx(300.0, abs=0.5)
+    assert height == pytest.approx(300.0, abs=0.5)
+    assert fs.in_bbox(-71.25, 42.35, aoi)
+
+
+def _osm_scene():
+    """A motorway along lat 42.35 and gantries: a pair 100 m apart, a lone one, one far from the road."""
+    lat0 = 42.35
+    dlon = 1.0 / (111320 * math.cos(math.radians(lat0)))  # degrees per metre east
+    dlat = 1.0 / 111132
+    road = list(range(1, 42))  # a node every 0.005 deg so the polyline follows the parallel
+    els = [{"type": "node", "id": i, "lon": -71.40 + 0.005 * (i - 1), "lat": lat0} for i in road]
+    els += [
+        {"type": "way", "id": 10, "nodes": road, "tags": {"highway": "motorway", "ref": "I-90", "name": "Pike"}},
+        {"type": "node", "id": 100, "lon": -71.30, "lat": lat0 + 5 * dlat, "tags": {"man_made": "gantry"}},
+        {"type": "node", "id": 101, "lon": -71.30 + 100 * dlon, "lat": lat0, "tags": {"highway": "toll_gantry"}},
+        {"type": "node", "id": 200, "lon": -71.25, "lat": lat0 + 2 * dlat, "tags": {"man_made": "gantry"}},
+        {"type": "node", "id": 300, "lon": -71.22, "lat": lat0 + 500 * dlat, "tags": {"man_made": "gantry"}},
+        {"type": "node", "id": 1020, "lon": -71.35, "lat": lat0 + 10 * dlat},
+        {"type": "node", "id": 1021, "lon": -71.35 + 10 * dlon, "lat": lat0 + 10 * dlat},
+        {"type": "node", "id": 1022, "lon": -71.35 + 10 * dlon, "lat": lat0 + 12 * dlat},
+        {"type": "way", "id": 400, "nodes": [1020, 1021, 1022, 1020], "tags": {"man_made": "gantry"}},
+        {"type": "node", "id": 500, "lon": -71.0, "lat": lat0, "tags": {"man_made": "gantry"}},
+    ]
+    return {"elements": els}
+
+
+def test_fr_pl_1_ranking_pairs_first_and_folds_neighbours():
+    ept = (-71.5, 42.2, -71.1, 42.5)
+    ranked = fs.shortlist(_osm_scene(), ept)
+    ids = [c.id for c in ranked]
+    # the pair (node 100 + toll gantry 101) ranks first and is folded into one entry
+    assert ids[0] in ("osm:node/100", "osm:node/101")
+    assert ranked[0].features == 2 and ranked[0].merged == [("osm:node/101" if ids[0] == "osm:node/100"
+                                                              else "osm:node/100")]
+    assert ranked[0].road_ref == "I-90" and ranked[0].road_dist < 6.0
+    # then single gantries near the road by distance, then the one 500 m off, then outside the EPT
+    assert ids[1:] == ["osm:node/200", "osm:way/400", "osm:node/300", "osm:node/500"]
+    way = ranked[2]
+    assert way.road_dist == pytest.approx(10.6, abs=0.5)
+    assert ranked[3].road_dist > 400
+    assert ranked[4].in_ept is False and all(c.in_ept for c in ranked[:4])
+    for c in ranked:
+        assert len(c.aoi_lonlat) == 4 and fs.in_bbox(c.lon, c.lat, c.aoi_lonlat)
+
+
+def test_fr_pl_3_ranking_is_order_independent():
+    a = _osm_scene()
+    b = {"elements": list(reversed(a["elements"]))}
+    ept = (-71.5, 42.2, -71.1, 42.5)
+    assert [c.id for c in fs.shortlist(a, ept)] == [c.id for c in fs.shortlist(b, ept)]
+
+
+def test_fr_pl_1_ept_bounds_and_query():
+    t = Transformer.from_crs("EPSG:4326", "EPSG:3857", always_xy=True)
+    (x0, x1), (y0, y1) = t.transform([-71.6, -70.9], [42.2, 42.6])
+    lon0, lat0, lon1, lat1 = fs.ept_bounds_lonlat({"bounds": [x0, y0, -10, x1, y1, 500]})
+    assert np.allclose([lon0, lat0, lon1, lat1], [-71.6, 42.2, -70.9, 42.6], atol=1e-9)
+    q = fs.overpass_query(fs.DEFAULT_BBOX)
+    assert 'node["man_made"="gantry"](42.2000000,-71.6000000,42.6000000,-70.9000000);' in q
+    assert 'way["highway"~"^(motorway|motorway_link|trunk|trunk_link)$"]' in q
+    assert q.endswith("out skel qt;")
+    assert "inf" in fs.table([fs.Candidate("osm:node/1", "gantry", -71.0, 42.0)])
