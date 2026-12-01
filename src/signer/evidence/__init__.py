@@ -9,14 +9,18 @@ from __future__ import annotations
 
 import numpy as np
 
-from signer.evidence.classify import make_cluster
+from signer.evidence import params
+from signer.evidence.classify import label_cluster, make_cluster
 from signer.evidence.clusters import absorb_fragments, candidates, chain_wires, components
 from signer.evidence.faces import find_faces
 from signer.evidence.holdout import holdout_mask
 from signer.evidence.persistence import strip_persistence
 from signer.evidence.surface import build_context, in_envelope, reference_surface
 from signer.evidence.types import Cluster, Evidence, FacePatch, Label
+from signer.evidence.vegetation import VegIndex, point_vegetation
 from signer.model.serialize import stable_id
+
+VEG_PASSES = 2
 
 
 def run(points, roads, book, *, cell: float = 1.0) -> Evidence:
@@ -36,8 +40,26 @@ def run(points, roads, book, *, cell: float = 1.0) -> Evidence:
 
     xyz = np.column_stack([points.x[cand], points.y[cand], points.z[cand]])
     env = in_envelope(envelope, xyz[:, 0], xyz[:, 1])
-    lab = absorb_fragments(xyz, components(xyz, ~env, book), book)
-    lab, wires = chain_wires(xyz, has[cand], lab, book)
+    seed, vf = point_vegetation(xyz, has[cand], points.classification[cand], book)
+    veg = np.flatnonzero(seed)
+    lv = components(xyz[veg], np.zeros(len(veg), bool), book)
+    if len(veg):  # small seed groups (a box corner, a truck edge) are not canopy: judge them as clusters
+        small = np.bincount(lv)[lv] < params.value(book, "veg.seed_cluster_min")
+        seed[veg[small]] = False
+        veg, lv = veg[~small], lv[~small]
+    rest = np.flatnonzero(~seed)
+    lab = np.zeros(len(cand), dtype=np.int64)
+    wires: set[int] = set()
+    if len(rest):
+        lr = absorb_fragments(xyz[rest], components(xyz[rest], ~env[rest], book), book)
+        lr, wires = chain_wires(xyz[rest], has[cand][rest], lr, book)
+        lab[rest] = lr
+    if len(veg):
+        lab[veg] = lv + (lab.max() + 1 if len(rest) else 0)
+    contact = np.ones(len(cand), dtype=bool)
+    seeds_index = VegIndex(xyz[veg], book)
+    contact[rest] = seeds_index.contact(xyz[rest])
+    under = seeds_index.under(xyz)
     covered, persistent = strip_persistence(points, cand, book)
     if len(np.unique(points.point_source_id)) < 2:
         flags.append("FR-EV-1a:single_strip")
@@ -50,8 +72,11 @@ def run(points, roads, book, *, cell: float = 1.0) -> Evidence:
         for g in np.split(order, starts[1:]):
             g = np.sort(g)
             cl = make_cluster(cand[g], xyz[g], has[cand][g], env[g], multi[g], covered[g], persistent[g], roads,
-                              book, wire_chained=int(lab[g[0]]) in wires)
+                              book, wire_chained=not seed[g[0]] and int(lab[g[0]]) in wires,
+                              veg={"contact": contact[g], "under": under[g], "scatter": vf["scatter_smooth"][g]},
+                              seeds=bool(seed[g[0]]))
             clusters.append(cl)
+    _grow_vegetation(clusters, cand, xyz, book)
     _unique_ids(clusters)
     clusters.sort(key=lambda c: c.id)
     for cl in clusters:
@@ -66,6 +91,27 @@ def run(points, roads, book, *, cell: float = 1.0) -> Evidence:
     holdout = holdout_mask(n, points.x, points.y, static, book)
     return Evidence(context, has, label, static, excluded, faces, holdout, _density(points, has, context, book),
                     sorted(set(flags)))
+
+
+def _grow_vegetation(clusters: list[Cluster], cand: np.ndarray, xyz: np.ndarray, book) -> None:
+    """FR-EV-3: re-judge static clusters against every vegetation cluster, not only seeds,
+    so understory and trunks under a crown that was found at cluster level follow it."""
+    row = np.full(int(cand.max()) + 1 if len(cand) else 0, -1)
+    row[cand] = np.arange(len(cand))
+    for _ in range(VEG_PASSES):
+        veg = np.concatenate([row[c.index] for c in clusters if c.label == Label.VEGETATION] or [np.zeros(0, int)])
+        index = VegIndex(xyz[veg], book)
+        changed = False
+        for cl in clusters:
+            if cl.label != Label.STATIC:
+                continue
+            r = row[cl.index]
+            cl.features["veg_contact"] = float(index.contact(xyz[r]).mean())
+            cl.features["veg_under"] = float(index.under(xyz[r]).mean())
+            cl.label = label_cluster(cl, xyz[r], False, book)
+            changed |= cl.label != Label.STATIC
+        if not changed:
+            return
 
 
 def _unique_ids(clusters: list[Cluster]) -> None:
