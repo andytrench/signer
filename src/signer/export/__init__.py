@@ -6,16 +6,13 @@ Contract:
                report_extra=None) -> Path
         Writes published/<site>/ or held/<site>/ (and removes the other copy):
         meshes.glb, meshes_provenance.glb, model.json, model.city.json,
-        report.json, report.md, figures/, and HELD.json when held.
+        report.json, report.md, figures/, manifest.json, and HELD.json when held.
     glb_bytes(meshes, frame, *, provenance=False, lods=None) -> bytes
 """
 
 from __future__ import annotations
 
+from signer.export.glb import glb_bytes
+from signer.export.publish import write_unit
 
-def write_unit(model, meshes, gates, out_dir, *, lods=None, points=None, report_extra=None):  # pragma: no cover
-    raise NotImplementedError
-
-
-def glb_bytes(meshes, frame, *, provenance=False, lods=None):  # pragma: no cover
-    raise NotImplementedError
+__all__ = ["glb_bytes", "write_unit"]
