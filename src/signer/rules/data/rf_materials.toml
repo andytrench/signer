@@ -1,0 +1,68 @@
+# Material slots and their RF classes (FR-AS-5, FR-AS-6).
+# Electrical parameters are placeholders: nobody has checked them against a
+# measurement or a published table. A ray tracer should choose its own.
+
+[[material]]
+slot = "galvanized_steel"
+rf_class = "conductor"
+base_color = [0.62, 0.64, 0.66]
+metallic = 1.0
+roughness = 0.45
+placeholder = true
+
+[[material]]
+slot = "painted_steel"
+rf_class = "conductor"
+base_color = [0.35, 0.37, 0.36]
+metallic = 0.8
+roughness = 0.55
+placeholder = true
+
+[[material]]
+slot = "aluminum_sign_face"
+rf_class = "conductor"
+base_color = [0.05, 0.36, 0.16]
+metallic = 0.6
+roughness = 0.35
+placeholder = true
+
+[[material]]
+slot = "billboard_flex_face"
+rf_class = "composite"
+base_color = [0.85, 0.85, 0.8]
+metallic = 0.0
+roughness = 0.6
+placeholder = true
+
+[[material]]
+slot = "dms_front"
+rf_class = "composite"
+base_color = [0.08, 0.08, 0.08]
+metallic = 0.3
+roughness = 0.3
+placeholder = true
+
+[[material]]
+slot = "concrete"
+rf_class = "dielectric"
+base_color = [0.7, 0.69, 0.66]
+metallic = 0.0
+roughness = 0.9
+placeholder = true
+
+[[material]]
+slot = "equipment_housing"
+rf_class = "conductor"
+base_color = [0.8, 0.8, 0.78]
+metallic = 0.7
+roughness = 0.4
+placeholder = true
+
+[[material]]
+slot = "unknown_rigid"
+rf_class = "composite"
+base_color = [0.85, 0.45, 0.15]
+metallic = 0.3
+roughness = 0.6
+placeholder = true
+note = "Waterfall detail: material unknown; composite until evidence says otherwise."

@@ -1,0 +1,93 @@
+family = "overhead"
+
+[[rule]]
+id = "clearance.overhead"
+typical = 5.2
+low = 4.3
+high = 6.5
+unit = "m"
+origin = "placeholder: engineering judgement, unverified"
+placeholder = true
+note = "Underside of an overhead sign structure above the road surface."
+
+[[rule]]
+id = "truss.depth"
+typical = 1.8
+low = 1.0
+high = 2.6
+unit = "m"
+origin = "placeholder: indicative scale from SIGNAGE_MODEL_SPEC.md section 8"
+placeholder = true
+
+[[rule]]
+id = "truss.width"
+typical = 1.8
+low = 1.0
+high = 2.6
+unit = "m"
+origin = "placeholder: indicative scale from SIGNAGE_MODEL_SPEC.md section 8"
+placeholder = true
+
+[[rule]]
+id = "truss.panel_spacing"
+typical = 2.2
+low = 1.5
+high = 3.0
+unit = "m"
+origin = "placeholder: indicative scale from SIGNAGE_MODEL_SPEC.md section 8"
+placeholder = true
+
+[[rule]]
+id = "truss.chord"
+typical = 0.15
+low = 0.08
+high = 0.3
+unit = "m"
+origin = "placeholder: engineering judgement, unverified"
+placeholder = true
+
+[[rule]]
+id = "truss.web"
+typical = 0.08
+low = 0.05
+high = 0.15
+unit = "m"
+origin = "placeholder: engineering judgement, unverified"
+placeholder = true
+
+[[rule]]
+id = "truss.span"
+typical = 30.0
+low = 12.0
+high = 60.0
+unit = "m"
+origin = "placeholder: indicative scale from SIGNAGE_MODEL_SPEC.md section 8"
+placeholder = true
+
+[[rule]]
+id = "tube.diameter"
+typical = 0.6
+low = 0.3
+high = 1.0
+unit = "m"
+origin = "placeholder: engineering judgement, unverified"
+placeholder = true
+
+[[rule]]
+id = "tube.span"
+typical = 24.0
+low = 8.0
+high = 36.0
+unit = "m"
+origin = "placeholder: indicative scale from SIGNAGE_MODEL_SPEC.md section 8"
+placeholder = true
+
+[[rule]]
+id = "tube.node_margin"
+typical = 0.1
+low = 0.05
+high = 0.3
+unit = "m"
+origin = "placeholder: engineering judgement, unverified"
+placeholder = true
+note = "Node block side minus tube diameter."

@@ -1,0 +1,69 @@
+family = "waterfall"
+
+[[rule]]
+id = "waterfall.floor"
+typical = 5.2
+low = 4.3
+high = 6.5
+unit = "m"
+origin = "placeholder: engineering judgement, unverified"
+placeholder = true
+note = "Clearance floor over the travel envelope (FR-SG-9); defaults to clearance.overhead."
+
+[[rule]]
+id = "waterfall.floor_roadside"
+typical = 0.0
+low = 0.0
+high = 3.0
+unit = "m"
+origin = "placeholder: engineering judgement, unverified"
+placeholder = true
+
+[[rule]]
+id = "waterfall.hang_max"
+typical = 1.0
+low = 0.0
+high = 3.0
+unit = "m"
+origin = "placeholder: engineering judgement, unverified"
+placeholder = true
+note = "E in FR-SG-8."
+
+[[rule]]
+id = "waterfall.hang_fade"
+typical = 2.0
+low = 0.5
+high = 6.0
+unit = "m"
+origin = "placeholder: engineering judgement, unverified"
+placeholder = true
+note = "D in FR-SG-8."
+
+[[rule]]
+id = "waterfall.min_thickness"
+typical = 0.1
+low = 0.02
+high = 0.5
+unit = "m"
+origin = "placeholder: engineering judgement, unverified"
+placeholder = true
+note = "t in FR-SG-8."
+
+[[rule]]
+id = "waterfall.cell"
+typical = 0.5
+low = 0.25
+high = 2.0
+unit = "m"
+origin = "placeholder: indicative scale from SIGNAGE_MODEL_SPEC.md section 8"
+placeholder = true
+
+[[rule]]
+id = "waterfall.envelope_margin"
+typical = 1.0
+low = 0.0
+high = 3.0
+unit = "m"
+origin = "placeholder: engineering judgement, unverified"
+placeholder = true
+note = "Lateral margin added beyond the paved width to form the travel envelope."

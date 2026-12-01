@@ -1,0 +1,46 @@
+family = "panels"
+
+[[rule]]
+id = "panel.thickness"
+typical = 0.1
+low = 0.05
+high = 0.2
+unit = "m"
+origin = "placeholder: engineering judgement, unverified"
+placeholder = true
+
+[[rule]]
+id = "panel.height"
+typical = 3.0
+low = 1.2
+high = 5.5
+unit = "m"
+origin = "placeholder: indicative scale from SIGNAGE_MODEL_SPEC.md section 8"
+placeholder = true
+
+[[rule]]
+id = "panel.width"
+typical = 6.0
+low = 1.5
+high = 12.0
+unit = "m"
+origin = "placeholder: engineering judgement, unverified"
+placeholder = true
+
+[[rule]]
+id = "catwalk.width"
+typical = 0.9
+low = 0.6
+high = 1.2
+unit = "m"
+origin = "placeholder: engineering judgement, unverified"
+placeholder = true
+
+[[rule]]
+id = "catwalk.thickness"
+typical = 0.15
+low = 0.08
+high = 0.3
+unit = "m"
+origin = "placeholder: engineering judgement, unverified"
+placeholder = true

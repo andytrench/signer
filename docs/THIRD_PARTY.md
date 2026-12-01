@@ -1,0 +1,35 @@
+# Third-party code and data
+
+Update this file before adding a dependency.
+
+## Python libraries
+
+| Package | License | Role |
+|---|---|---|
+| numpy | BSD-3 | Arrays |
+| scipy | BSD-3 | KD-trees, robust fitting, connected components |
+| shapely | BSD-3 (links GEOS, LGPL-2.1, dynamically) | 2D geometry |
+| pyproj | MIT (bundles PROJ, MIT) | Unit working frame |
+| laspy (+ lazrs) | BSD-2 (lazrs MIT/Apache-2.0) | LAS/LAZ read |
+| networkx | BSD-3 | Cluster and cell connectivity |
+| click | BSD-3 | CLI |
+| PyYAML | MIT | `tests/sites.yaml`, site references |
+| requests | Apache-2.0 | Overpass and EPT metadata in scripts |
+| matplotlib | Matplotlib License (PSF-based, BSD-compatible) | Report figures |
+| pytest | MIT | Tests |
+| ruff | MIT | Lint |
+| three.js | MIT | Dev viewer `tools/viewer/index.html`, loaded from a CDN at view time (not vendored) |
+
+## External tools (separate processes, never imported or distributed)
+
+| Tool | License | Role |
+|---|---|---|
+| PDAL CLI | BSD-3 | EPT crop in `scripts/fetch_fixtures.py` |
+| val3dity | GPL-3.0 | AC-H1 independent validity oracle (D-004). Built outside the repo by `scripts/install_val3dity.sh`; located via `VAL3DITY` or `PATH`. |
+
+## Data
+
+| Source | Terms | Role |
+|---|---|---|
+| OpenStreetMap | ODbL; attribute "© OpenStreetMap contributors" | Road centrelines and structure hints (pinned extracts in `data/fixtures/`) |
+| USGS 3DEP LiDAR | Public domain; credit "USGS 3D Elevation Program" | Point evidence |

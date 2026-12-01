@@ -1,0 +1,74 @@
+family = "vehicles"
+
+[[rule]]
+id = "vehicle.height_max"
+typical = 4.5
+low = 4.0
+high = 5.0
+unit = "m"
+origin = "placeholder: indicative scale from SIGNAGE_MODEL_SPEC.md section 8"
+placeholder = true
+
+[[rule]]
+id = "vehicle.width_max"
+typical = 3.0
+low = 2.5
+high = 4.0
+unit = "m"
+origin = "placeholder: indicative scale from SIGNAGE_MODEL_SPEC.md section 8"
+placeholder = true
+
+[[rule]]
+id = "vehicle.length_max"
+typical = 25.0
+low = 15.0
+high = 35.0
+unit = "m"
+origin = "placeholder: indicative scale from SIGNAGE_MODEL_SPEC.md section 8"
+placeholder = true
+
+[[rule]]
+id = "vehicle.touch"
+typical = 0.5
+low = 0.2
+high = 1.0
+unit = "m"
+origin = "placeholder: indicative scale from SIGNAGE_MODEL_SPEC.md section 8"
+placeholder = true
+note = "A cluster whose lowest return is within this of the road surface touches the road (FR-EV-1)."
+
+[[rule]]
+id = "band.overhead_low"
+typical = 4.5
+low = 3.5
+high = 6.0
+unit = "m"
+origin = "placeholder: indicative scale from SIGNAGE_MODEL_SPEC.md section 6"
+placeholder = true
+
+[[rule]]
+id = "band.overhead_high"
+typical = 15.0
+low = 10.0
+high = 25.0
+unit = "m"
+origin = "placeholder: indicative scale from SIGNAGE_MODEL_SPEC.md section 6"
+placeholder = true
+
+[[rule]]
+id = "band.roadside_low"
+typical = 2.0
+low = 0.5
+high = 4.0
+unit = "m"
+origin = "placeholder: indicative scale from SIGNAGE_MODEL_SPEC.md section 6"
+placeholder = true
+
+[[rule]]
+id = "band.roadside_high"
+typical = 35.0
+low = 15.0
+high = 50.0
+unit = "m"
+origin = "placeholder: indicative scale from SIGNAGE_MODEL_SPEC.md section 6"
+placeholder = true

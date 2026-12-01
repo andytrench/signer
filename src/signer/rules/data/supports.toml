@@ -1,0 +1,67 @@
+family = "supports"
+
+[[rule]]
+id = "support.leg"
+typical = 0.3
+low = 0.15
+high = 0.6
+unit = "m"
+origin = "placeholder: engineering judgement, unverified"
+placeholder = true
+
+[[rule]]
+id = "support.post"
+typical = 0.5
+low = 0.3
+high = 0.9
+unit = "m"
+origin = "placeholder: engineering judgement, unverified"
+placeholder = true
+
+[[rule]]
+id = "support.legs"
+typical = 2
+low = 1
+high = 2
+unit = "count"
+origin = "placeholder: engineering judgement, unverified"
+placeholder = true
+
+[[rule]]
+id = "support.legs"
+family = "OH-TUBE"
+typical = 1
+low = 1
+high = 2
+unit = "count"
+origin = "placeholder: engineering judgement, unverified"
+placeholder = true
+
+[[rule]]
+id = "support.offset_from_edge"
+typical = 2.0
+low = 0.5
+high = 10.0
+unit = "m"
+origin = "placeholder: engineering judgement, unverified"
+placeholder = true
+note = "Support centre beyond the paved edge."
+
+[[rule]]
+id = "footing.height"
+typical = 0.5
+low = 0.2
+high = 1.0
+unit = "m"
+origin = "placeholder: indicative scale from SIGNAGE_MODEL_SPEC.md section 8"
+placeholder = true
+
+[[rule]]
+id = "footing.margin"
+typical = 0.25
+low = 0.1
+high = 0.6
+unit = "m"
+origin = "placeholder: engineering judgement, unverified"
+placeholder = true
+note = "Pedestal plan size is the leg plus this on each side."

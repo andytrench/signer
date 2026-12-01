@@ -1,0 +1,19 @@
+---
+description: Keep Signer self-contained and safe to publish
+alwaysApply: true
+---
+
+# Repository hygiene
+
+Signer is a public, self-contained repository.
+
+1. **Do not** import, symlink, vendor, or copy code from outside this
+   repository, including Roader and PathFacts. Ideas learned there are
+   re-implemented here and the approach is documented in `docs/`.
+2. **Do not** commit absolute local paths. Use paths relative to the repo
+   root, config values, or environment variables.
+3. **Do not** commit secrets, credentials, API keys, or account-specific
+   configs.
+4. Inputs and outputs live in `data/` (not committed).
+5. Other tools consume Signer through its export files (see `docs/EXPORTS.md`),
+   and Signer reads Roader only through Roader's published export files.
