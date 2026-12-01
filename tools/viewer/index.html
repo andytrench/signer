@@ -1,0 +1,173 @@
+<!doctype html>
+<!-- Signer unit viewer (FR-RH-1). Open meshes.glb with the file picker or ?glb=<url>. No build step. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Signer viewer</title>
+<style>
+  html, body { margin: 0; height: 100%; font: 12px/1.4 system-ui, sans-serif; background: #1d2024; color: #ddd; }
+  #view { position: absolute; inset: 0; }
+  #panel { position: absolute; top: 8px; left: 8px; width: 300px; max-height: calc(100% - 16px); overflow: auto;
+           background: rgba(20, 22, 26, 0.9); padding: 8px 10px; border-radius: 6px; }
+  #panel h2 { font-size: 12px; margin: 10px 0 4px; color: #9ab; text-transform: uppercase; letter-spacing: 0.05em; }
+  #panel label { display: block; }
+  pre { white-space: pre-wrap; word-break: break-all; margin: 0; font-size: 11px; color: #cfd; }
+  #status { color: #fc8; }
+</style>
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+  }
+}
+</script>
+</head>
+<body>
+<div id="view"></div>
+<div id="panel">
+  <input type="file" id="file" accept=".glb">
+  <div id="status"></div>
+  <h2>Display</h2>
+  <label><input type="checkbox" id="prov"> Provenance colours</label>
+  <label><input type="checkbox" id="hidewf"> Hide waterfall</label>
+  <h2>Families</h2>
+  <div id="families"></div>
+  <h2>Frame (asset.extras.frame)</h2>
+  <pre id="frame">-</pre>
+  <h2>Selected node</h2>
+  <pre id="picked">Click a part.</pre>
+</div>
+<script type="module">
+import * as THREE from "three";
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+
+// Same colours as signer.assets.materials.PROVENANCE_COLORS.
+const PROVENANCE = { measured: [0.15, 0.65, 0.25], inventory: [0.2, 0.4, 0.85], vector: [0.85, 0.75, 0.15],
+                     rule: [0.85, 0.2, 0.2] };
+
+const view = document.getElementById("view");
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(window.devicePixelRatio);
+view.appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x1d2024);
+scene.add(new THREE.HemisphereLight(0xffffff, 0x445566, 1.2));
+const sun = new THREE.DirectionalLight(0xffffff, 1.5);
+sun.position.set(1, 2, 1.5);
+scene.add(sun);
+const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 20000);
+const controls = new OrbitControls(camera, renderer.domElement);
+
+const provMats = Object.fromEntries(Object.entries(PROVENANCE).map(
+  ([k, c]) => [k, new THREE.MeshStandardMaterial({ color: new THREE.Color(...c), metalness: 0, roughness: 1 })]));
+let root = null;
+let parts = [];
+const hiddenFamilies = new Set();
+const selected = new THREE.MeshBasicMaterial({ color: 0xffff00 });
+let picked = null;
+
+function resize() {
+  renderer.setSize(view.clientWidth, view.clientHeight);
+  camera.aspect = view.clientWidth / view.clientHeight;
+  camera.updateProjectionMatrix();
+}
+window.addEventListener("resize", resize);
+resize();
+
+function extrasOf(obj) {
+  for (let o = obj; o; o = o.parent) if (o.userData && o.userData.element_id) return o.userData;
+  return {};
+}
+
+function applyDisplay() {
+  const prov = document.getElementById("prov").checked;
+  const hideWf = document.getElementById("hidewf").checked;
+  for (const m of parts) {
+    const ex = extrasOf(m);
+    m.material = m === picked ? selected : (prov && provMats[ex.source]) || m.userData.signerMaterial;
+    m.visible = !hiddenFamilies.has(ex.family) && !(hideWf && (ex.part === "waterfall" || ex.layer === "S9"));
+  }
+}
+
+function buildFamilies() {
+  const box = document.getElementById("families");
+  box.textContent = "";
+  hiddenFamilies.clear();
+  const fams = [...new Set(parts.map((m) => extrasOf(m).family).filter(Boolean))].sort();
+  for (const f of fams) {
+    const label = document.createElement("label");
+    const cb = document.createElement("input");
+    cb.type = "checkbox";
+    cb.checked = true;
+    cb.addEventListener("change", () => { cb.checked ? hiddenFamilies.delete(f) : hiddenFamilies.add(f); applyDisplay(); });
+    label.append(cb, " " + f + " (" + parts.filter((m) => extrasOf(m).family === f).length + ")");
+    box.appendChild(label);
+  }
+}
+
+function frameCamera() {
+  const box = new THREE.Box3().setFromObject(root);
+  const c = box.getCenter(new THREE.Vector3());
+  const r = Math.max(box.getSize(new THREE.Vector3()).length() / 2, 1);
+  controls.target.copy(c);
+  camera.position.set(c.x + r, c.y + r * 0.6, c.z + r);
+  camera.near = r / 1000;
+  camera.far = r * 100;
+  camera.updateProjectionMatrix();
+  controls.update();
+}
+
+function load(buffer, name) {
+  new GLTFLoader().parse(buffer, "", (gltf) => {
+    if (root) scene.remove(root);
+    root = gltf.scene;
+    scene.add(root);
+    parts = [];
+    root.traverse((o) => { if (o.isMesh) { o.userData.signerMaterial = o.material; parts.push(o); } });
+    const asset = gltf.parser.json.asset || {};
+    document.getElementById("frame").textContent = JSON.stringify((asset.extras || {}).frame || null, null, 1);
+    document.getElementById("status").textContent = `${name}: ${parts.length} meshes, ${asset.generator || ""}`;
+    picked = null;
+    buildFamilies();
+    applyDisplay();
+    frameCamera();
+  }, (err) => { document.getElementById("status").textContent = "Could not load: " + err; });
+}
+
+document.getElementById("file").addEventListener("change", async (e) => {
+  const f = e.target.files[0];
+  if (f) load(await f.arrayBuffer(), f.name);
+});
+document.getElementById("prov").addEventListener("change", applyDisplay);
+document.getElementById("hidewf").addEventListener("change", applyDisplay);
+
+const url = new URLSearchParams(location.search).get("glb");
+if (url) {
+  fetch(url).then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })
+    .then((b) => load(b, url))
+    .catch((e) => { document.getElementById("status").textContent = "Could not fetch " + url + ": " + e; });
+}
+
+const ray = new THREE.Raycaster();
+let down = null;
+renderer.domElement.addEventListener("pointerdown", (e) => { down = [e.clientX, e.clientY]; });
+renderer.domElement.addEventListener("pointerup", (e) => {
+  if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 4) return;
+  const rect = renderer.domElement.getBoundingClientRect();
+  ray.setFromCamera(new THREE.Vector2(((e.clientX - rect.left) / rect.width) * 2 - 1,
+                                      -((e.clientY - rect.top) / rect.height) * 2 + 1), camera);
+  const hit = ray.intersectObjects(parts.filter((m) => m.visible), false)[0];
+  picked = hit ? hit.object : null;
+  let node = picked;
+  while (node && !(node.userData && node.userData.element_id)) node = node.parent;
+  document.getElementById("picked").textContent =
+    node ? JSON.stringify({ name: node.name, ...node.userData, signerMaterial: undefined }, null, 1) : "Nothing.";
+  applyDisplay();
+});
+
+renderer.setAnimationLoop(() => { controls.update(); renderer.render(scene, camera); });
+</script>
+</body>
+</html>
