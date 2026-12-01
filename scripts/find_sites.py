@@ -25,6 +25,7 @@ import requests
 from pyproj import Transformer
 
 OVERPASS_URL = "https://overpass-api.de/api/interpreter"
+HEADERS = {"User-Agent": "signer-find-sites/0.1 (research; Overpass etiquette)"}
 EPT_URL = "https://s3-us-west-2.amazonaws.com/usgs-lidar-public/MA_CentralEastern_1_2021/ept.json"
 DEFAULT_BBOX = (-71.6, 42.2, -70.9, 42.6)  # eastern Massachusetts: I-90, I-93, I-95 corridors
 MAJOR = ("motorway", "motorway_link", "trunk", "trunk_link")
@@ -192,8 +193,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--json", dest="json_path", help="also write the shortlist JSON here")
     args = ap.parse_args(argv)
 
-    ept = requests.get(args.ept, timeout=60).json()
-    r = requests.post(OVERPASS_URL, data={"data": overpass_query(args.bbox)}, timeout=300)
+    ept = requests.get(args.ept, headers=HEADERS, timeout=60).json()
+    r = requests.post(OVERPASS_URL, data={"data": overpass_query(args.bbox)}, headers=HEADERS, timeout=300)
     r.raise_for_status()
     ranked = shortlist(r.json(), ept_bounds_lonlat(ept), args.near, args.size)
     top = [c for c in ranked if c.in_ept][: args.top]

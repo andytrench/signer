@@ -45,6 +45,7 @@ import yaml
 from pyproj import Transformer
 
 OVERPASS_URL = "https://overpass-api.de/api/interpreter"
+HEADERS = {"User-Agent": "signer-fetch-fixtures/0.1 (research; Overpass etiquette)"}
 ROAD_HIGHWAYS = (
     "motorway", "motorway_link", "trunk", "trunk_link", "primary", "primary_link",
     "secondary", "secondary_link", "tertiary", "tertiary_link",
@@ -191,7 +192,7 @@ def pdal_binary() -> str:
 
 def fetch_lidar(entry: dict, out: Path) -> None:
     url = entry["lidar"]["ept"]
-    ept = requests.get(url, timeout=60).json()
+    ept = requests.get(url, headers=HEADERS, timeout=60).json()
     pipe = pdal_pipeline(url, entry["aoi_lonlat"], out, ept_srs(ept))
     pfile = out.with_suffix(".pipeline.json")
     pfile.write_text(json.dumps(pipe, indent=2))
@@ -199,7 +200,8 @@ def fetch_lidar(entry: dict, out: Path) -> None:
 
 
 def fetch_osm(entry: dict, out: Path) -> None:
-    r = requests.post(OVERPASS_URL, data={"data": overpass_query(entry["aoi_lonlat"])}, timeout=300)
+    r = requests.post(OVERPASS_URL, data={"data": overpass_query(entry["aoi_lonlat"])}, headers=HEADERS,
+                      timeout=300)
     r.raise_for_status()
     out.write_text(json.dumps(r.json(), indent=1, sort_keys=True) + "\n")
 
