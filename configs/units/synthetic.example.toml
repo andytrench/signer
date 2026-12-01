@@ -1,0 +1,16 @@
+# Synthetic unit (signer.model.synthetic.make_scene); no input files needed.
+# Copy to configs/units/synthetic.toml or pass this file to `signer build --unit`.
+
+[unit]
+site_id = "synthetic"
+aoi_lonlat = [0.0, 0.0, 0.0, 0.0]  # ignored: the scene's own AOI is used
+synthetic = true
+
+[lidar]
+name = "synthetic"
+year = 2021
+quality_level = "QL1"
+
+[roader]
+enabled = false
+model = ""
