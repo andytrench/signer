@@ -329,7 +329,7 @@ class Hint:
     """A vector or inventory hint and what became of it (FR-CF-1, FR-CF-2)."""
 
     id: str  # e.g. "osm:node/123"
-    kind: str  # gantry | toll_gantry | toll_booth | billboard | speed_camera | surveillance | traffic_signals
+    kind: str  # gantry | toll_gantry | toll_booth | billboard | speed_camera | camera | traffic_signals | street_lamp
     x: float
     y: float
     tags: dict[str, str] = field(default_factory=dict)
