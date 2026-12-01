@@ -5,7 +5,7 @@ from __future__ import annotations
 import time
 
 import numpy as np
-from conftest import BOX_F, BOX_V, mesh_of, prism_mesh
+from vhelpers import BOX_F, BOX_V, mesh_of, prism_mesh
 
 from signer.model import parts as P
 from signer.model import synthetic as S

@@ -67,3 +67,57 @@ unit = "m"
 origin = "placeholder: engineering judgement, unverified"
 placeholder = true
 note = "Lateral margin added beyond the paved width to form the travel envelope."
+
+[[rule]]
+id = "waterfall.explain_dist"
+typical = 0.3
+low = 0.15
+high = 0.6
+unit = "m"
+origin = "placeholder: engineering judgement, unverified (lane waterfall, tuned on the synthetic scene)"
+placeholder = true
+
+[[rule]]
+id = "waterfall.min_points"
+typical = 2.0
+low = 1.0
+high = 4.0
+unit = "count"
+origin = "placeholder: engineering judgement, unverified (lane waterfall, tuned on the synthetic scene)"
+placeholder = true
+
+[[rule]]
+id = "waterfall.sparse_points"
+typical = 4.0
+low = 2.0
+high = 8.0
+unit = "count"
+origin = "placeholder: engineering judgement, unverified (lane waterfall, tuned on the synthetic scene)"
+placeholder = true
+
+[[rule]]
+id = "waterfall.small_cell"
+typical = 10.0
+low = 5.0
+high = 20.0
+unit = "count"
+origin = "placeholder: engineering judgement, unverified (lane waterfall, tuned on the synthetic scene)"
+placeholder = true
+
+[[rule]]
+id = "waterfall.attach_gap"
+typical = 0.5
+low = 0.25
+high = 1.0
+unit = "m"
+origin = "placeholder: engineering judgement, unverified (lane waterfall, tuned on the synthetic scene)"
+placeholder = true
+
+[[rule]]
+id = "waterfall.column_tol"
+typical = 0.1
+low = 0.05
+high = 0.2
+unit = "m"
+origin = "placeholder: engineering judgement, unverified (lane waterfall, tuned on the synthetic scene)"
+placeholder = true

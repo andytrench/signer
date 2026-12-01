@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import pytest
-from conftest import BOX_F, BOX_V, mesh_of
+from vhelpers import BOX_F, BOX_V, mesh_of
 
 from signer.validate import val3dity as v3
 
@@ -36,7 +36,7 @@ def test_ac_h1_val3dity_valid_and_open_box():
 
 @needs_val3dity
 def test_ac_h1_val3dity_accepts_template_prisms(truth_model):
-    from conftest import model_meshes
+    from vhelpers import model_meshes
 
     res = v3.run(model_meshes(truth_model))
     assert res.passed, res.invalid()[:5]

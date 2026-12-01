@@ -12,7 +12,7 @@ class GateResult:
     passed: bool
     summary: str = ""
     values: dict = field(default_factory=dict)
-    violations: list[str] = field(default_factory=list)  # first violations, sorted, at most 50
+    violations: list[str] = field(default_factory=list)  # first violations, sorted, at most 200
     proposed: bool = True  # thresholds are proposed until approved (D-006)
     skipped: bool = False  # not applicable in this run (for example AC-H8 with the waterfall step off)
 

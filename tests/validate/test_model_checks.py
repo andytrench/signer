@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import numpy as np
-from conftest import model_meshes
+from vhelpers import model_meshes
 
 from signer.model import parts as P
 from signer.model.schema import Structure

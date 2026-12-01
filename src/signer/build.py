@@ -41,7 +41,7 @@ def run_stages(inputs: io.UnitInputs, book: RuleBook, *, waterfall: bool = True)
     structures, hints = fit.run(inputs.points, ev, inputs.roads, inputs.hints, book, unit)
     coverage: dict = {}
     if waterfall:
-        result = waterfall_stage.run(inputs.points, ev, structures, book)
+        result = waterfall_stage.run(inputs.points, ev, structures, book, roads=inputs.roads)
         structures, coverage = result.structures, result.coverage
     model = SignerModel(unit=unit, frame=inputs.frame, context=ev.context, roads=inputs.roads,
                         structures=sorted(structures, key=lambda s: s.id), exclusions=ev.exclusions(),

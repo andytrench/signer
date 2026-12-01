@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import numpy as np
 import pytest
-from conftest import references_for
+from vhelpers import references_for
 
 from signer.validate import load_references
 from signer.validate.references import dump_references

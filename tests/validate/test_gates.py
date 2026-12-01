@@ -6,7 +6,7 @@ import math
 
 import numpy as np
 import pytest
-from conftest import BOX_F, BOX_V, evidence_for, mesh_of, model_meshes, references_for
+from vhelpers import BOX_F, BOX_V, evidence_for, mesh_of, model_meshes, references_for
 
 from signer.model import parts as P
 from signer.model import synthetic as S

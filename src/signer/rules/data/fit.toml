@@ -1,0 +1,226 @@
+family = "fit"
+
+[[rule]]
+id = "conflate.link_plan"
+typical = 3.0
+low = 1.5
+high = 6.0
+unit = "m"
+origin = "placeholder: engineering judgement, unverified (lane fit, tuned on the synthetic scene)"
+placeholder = true
+
+[[rule]]
+id = "conflate.axis_lateral"
+typical = 1.5
+low = 0.75
+high = 3.0
+unit = "m"
+origin = "placeholder: engineering judgement, unverified (lane fit, tuned on the synthetic scene)"
+placeholder = true
+
+[[rule]]
+id = "conflate.axis_reach"
+typical = 8.0
+low = 4.0
+high = 16.0
+unit = "m"
+origin = "placeholder: engineering judgement, unverified (lane fit, tuned on the synthetic scene)"
+placeholder = true
+
+[[rule]]
+id = "conflate.axis_length"
+typical = 6.0
+low = 3.0
+high = 12.0
+unit = "m"
+origin = "placeholder: engineering judgement, unverified (lane fit, tuned on the synthetic scene)"
+placeholder = true
+
+[[rule]]
+id = "conflate.split_gap"
+typical = 6.0
+low = 3.0
+high = 12.0
+unit = "m"
+origin = "placeholder: engineering judgement, unverified (lane fit, tuned on the synthetic scene)"
+placeholder = true
+
+[[rule]]
+id = "conflate.hint_support"
+typical = 20.0
+low = 10.0
+high = 40.0
+unit = "m"
+origin = "placeholder: engineering judgement, unverified (lane fit, tuned on the synthetic scene)"
+placeholder = true
+
+[[rule]]
+id = "conflate.hint_match"
+typical = 15.0
+low = 7.5
+high = 30.0
+unit = "m"
+origin = "placeholder: engineering judgement, unverified (lane fit, tuned on the synthetic scene)"
+placeholder = true
+
+[[rule]]
+id = "conflate.hint_cover"
+typical = 5.0
+low = 2.5
+high = 10.0
+unit = "m"
+origin = "placeholder: engineering judgement, unverified (lane fit, tuned on the synthetic scene)"
+placeholder = true
+
+[[rule]]
+id = "classify.span_share"
+typical = 60.0
+low = 30.0
+high = 100.0
+unit = "pct"
+origin = "placeholder: engineering judgement, unverified (lane fit, tuned on the synthetic scene)"
+placeholder = true
+
+[[rule]]
+id = "classify.rule_support_share"
+typical = 90.0
+low = 45.0
+high = 100.0
+unit = "pct"
+origin = "placeholder: engineering judgement, unverified (lane fit, tuned on the synthetic scene)"
+placeholder = true
+
+[[rule]]
+id = "classify.box_depth_min"
+typical = 1.0
+low = 0.5
+high = 2.0
+unit = "m"
+origin = "placeholder: engineering judgement, unverified (lane fit, tuned on the synthetic scene)"
+placeholder = true
+
+[[rule]]
+id = "classify.tube_max"
+typical = 1.0
+low = 0.5
+high = 2.0
+unit = "m"
+origin = "placeholder: engineering judgement, unverified (lane fit, tuned on the synthetic scene)"
+placeholder = true
+
+[[rule]]
+id = "classify.review_confidence"
+typical = 0.6
+low = 0.3
+high = 1.0
+unit = "ratio"
+origin = "placeholder: engineering judgement, unverified (lane fit, tuned on the synthetic scene)"
+placeholder = true
+
+[[rule]]
+id = "fit.min_points"
+typical = 20.0
+low = 10.0
+high = 40.0
+unit = "count"
+origin = "placeholder: engineering judgement, unverified (lane fit, tuned on the synthetic scene)"
+placeholder = true
+
+[[rule]]
+id = "fit.heading_search"
+typical = 3.0
+low = 1.5
+high = 6.0
+unit = "deg"
+origin = "placeholder: engineering judgement, unverified (lane fit, tuned on the synthetic scene)"
+placeholder = true
+
+[[rule]]
+id = "fit.top_coverage"
+typical = 50.0
+low = 25.0
+high = 100.0
+unit = "pct"
+origin = "placeholder: engineering judgement, unverified (lane fit, tuned on the synthetic scene)"
+placeholder = true
+
+[[rule]]
+id = "fit.top_band"
+typical = 0.45
+low = 0.225
+high = 0.9
+unit = "m"
+origin = "placeholder: engineering judgement, unverified (lane fit, tuned on the synthetic scene)"
+placeholder = true
+
+[[rule]]
+id = "fit.panel_gap"
+typical = 2.5
+low = 1.25
+high = 5.0
+unit = "m"
+origin = "placeholder: engineering judgement, unverified (lane fit, tuned on the synthetic scene)"
+placeholder = true
+
+[[rule]]
+id = "fit.panel_min_width"
+typical = 1.0
+low = 0.5
+high = 2.0
+unit = "m"
+origin = "placeholder: engineering judgement, unverified (lane fit, tuned on the synthetic scene)"
+placeholder = true
+
+[[rule]]
+id = "fit.panel_reach"
+typical = 0.5
+low = 0.25
+high = 1.0
+unit = "m"
+origin = "placeholder: engineering judgement, unverified (lane fit, tuned on the synthetic scene)"
+placeholder = true
+
+[[rule]]
+id = "fit.catwalk_min_length"
+typical = 3.0
+low = 1.5
+high = 6.0
+unit = "m"
+origin = "placeholder: engineering judgement, unverified (lane fit, tuned on the synthetic scene)"
+placeholder = true
+
+[[rule]]
+id = "fit.catwalk_min_width"
+typical = 0.3
+low = 0.15
+high = 0.6
+unit = "m"
+origin = "placeholder: engineering judgement, unverified (lane fit, tuned on the synthetic scene)"
+placeholder = true
+
+[[rule]]
+id = "fit.near"
+typical = 0.3
+low = 0.15
+high = 0.6
+unit = "m"
+origin = "placeholder: engineering judgement, unverified (lane fit, tuned on the synthetic scene)"
+placeholder = true
+
+[[rule]]
+id = "complete.free_space_margin"
+typical = 0.05
+low = 0.025
+high = 0.1
+unit = "m"
+origin = "placeholder: engineering judgement, unverified (lane fit, tuned on the synthetic scene)"
+placeholder = true
+
+[[rule]]
+id = "complete.catwalk_gap"
+typical = 1.0
+low = 0.5
+high = 2.0
+unit = "m"
+origin = "placeholder: engineering judgement, unverified (lane fit, tuned on the synthetic scene)"
+placeholder = true
