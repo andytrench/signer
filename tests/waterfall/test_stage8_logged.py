@@ -22,6 +22,17 @@ def test_fr_wf_7_free_layers_split_at_parts():
     assert len(layers) == 1 and layers[0][2].all() and not blocked.any()
 
 
+def test_fr_wf_3_layer_split_at_an_observed_vertical_gap():
+    """A return 5 m below equipment in the same cell: the beam crossed the gap, so two layers."""
+    from signer.waterfall.build import split_gaps
+
+    z = np.array([56.9, 62.0, 62.3, 62.8])
+    out = split_gaps(z, (-np.inf, np.inf, np.ones(4, bool)), 2.0)
+    assert [m.nonzero()[0].tolist() for _, _, m in out] == [[0], [1, 2, 3]]
+    assert out[0][1] == out[1][0] == pytest.approx((56.9 + 62.0) / 2)
+    assert len(split_gaps(z[1:], (-np.inf, np.inf, np.ones(3, bool)), 2.0)) == 1
+
+
 def test_fr_pl_2_unknown_on_a_seam_is_logged_out_of_scope(result, scene, evidence, structures, book):
     st = next(s for s in result.structures if s.id == "syn_unk_rs")
     cols = [pr for o in st.waterfall for pr in P.waterfall_columns(o, st.id)]

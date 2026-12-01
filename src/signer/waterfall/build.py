@@ -36,6 +36,7 @@ from signer.waterfall.geometry import Obstacles
 EPS = 1e-6
 ATTACHED = "FR-WF-5:attached"
 CUT = "FR-WF-7:cut"
+LAYER = "FR-WF-3:layer"
 NO_TRAINING = "AC-A10:no_training"
 NO_FLOOR = "FR-SG-9:no_floor"
 PLACEHOLDER = "FR-RL-2:placeholder"
@@ -120,6 +121,7 @@ def build_objects(st: Structure, idx: np.ndarray, xyz: np.ndarray, holdout: np.n
 
     small = params.value(book, params.SMALL_CELL)
     gap = params.value(book, params.ATTACH_GAP, family=st.family)
+    layer_gap = params.value(book, params.LAYER_GAP)
     child = st.family not in UNKNOWN
     hang_ids = _rule_flags(book, [HANG_MAX, HANG_FADE, *context.floor_rule_ids])
     thin_ids = _rule_flags(book, [MIN_THICKNESS])
@@ -130,14 +132,16 @@ def build_objects(st: Structure, idx: np.ndarray, xyz: np.ndarray, holdout: np.n
         mine = idx[order[starts[k]:ends[k]]]
         z_all = xyz[mine, 2]
         parts = obstacles.over_cell(pl.x, pl.y, pl.heading, cell, i, j)
-        layers, blocked = free_layers(z_all, parts)  # FR-WF-7
+        free, blocked = free_layers(z_all, parts)  # FR-WF-7
+        layers = [(sub, len(split) > 1) for layer in free
+                  for split in [split_gaps(z_all, layer, layer_gap)] for sub in split]  # FR-WF-3
         if blocked.any():
             stats.dropped_idx += mine[blocked].tolist()
         if not layers:
             stats.dropped += 1
             continue
-        for lo, hi, m in layers:
-            flags: list[str] = []
+        for (lo, hi, m), gapped in layers:
+            flags: list[str] = [LAYER] if gapped else []
             z = z_all[m]
             if holdout[mine[m]].all():
                 flags.append(NO_TRAINING)
@@ -147,7 +151,7 @@ def build_objects(st: Structure, idx: np.ndarray, xyz: np.ndarray, holdout: np.n
             else:
                 top, bm = float(np.percentile(z, 95)), float(np.percentile(z, 5))
             top, bm = float(quantize_up(top)), float(quantize_down(bm))
-            cut = len(layers) > 1 or bool(blocked.any()) or top > hi or bm < lo
+            cut = len(free) > 1 or bool(blocked.any()) or (top > hi and not gapped) or (bm < lo and not gapped)
             top, bm = min(top, hi), max(bm, lo)
 
             if child:  # FR-WF-5, D-010
@@ -214,6 +218,27 @@ def free_layers(z: np.ndarray, parts: list[tuple[float, float, int]]
         if m.any():
             out.append((lo, hi, m))
     return out, blocked
+
+
+def split_gaps(z: np.ndarray, layer: tuple[float, float, np.ndarray], gap: float
+               ) -> list[tuple[float, float, np.ndarray]]:
+    """FR-WF-3: a free layer whose returns leave a vertical gap longer than `gap` is two layers, split at
+    the middle of the gap. A return from below shows the beam crossed the gap, so it is observed free;
+    the upper layer's hang (at most waterfall.hang_max, under half the gap) never reaches the split."""
+    lo, hi, m = layer
+    idx = np.flatnonzero(m)
+    zs = np.sort(z[idx])
+    cuts = [float((a + b) / 2) for a, b in zip(zs[:-1], zs[1:]) if b - a > gap]
+    if not cuts:
+        return [layer]
+    edges = [lo, *cuts, hi]
+    out = []
+    for a, b in zip(edges[:-1], edges[1:]):
+        sub = np.zeros(len(z), dtype=bool)
+        sub[idx] = (z[idx] >= a) & (z[idx] < b) if b < hi else (z[idx] >= a)
+        if sub.any():
+            out.append((a, b, sub))
+    return out
 
 
 def _objects(st: Structure, pl: Placement, cells: list[WaterfallCell], cell: float) -> list[WaterfallObject]:
