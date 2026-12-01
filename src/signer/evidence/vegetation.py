@@ -94,7 +94,24 @@ class VegIndex:
         sj = np.floor((veg_xyz[:, 1] - self.y0) / cell).astype(np.int64)
         top = np.full((sj.max() + 2, si.max() + 2), -np.inf)
         np.maximum.at(top, (sj, si), veg_xyz[:, 2])
+        self.occupied = np.isfinite(top)
         self.top = ndimage.maximum_filter(top, size=3, mode="constant", cval=-np.inf)
+        self._canopy: np.ndarray | None = None
+
+    def canopy(self, xyz: np.ndarray) -> np.ndarray:
+        """Per point: share of the plan cells within `veg.forest_radius` (a square window) that hold
+        vegetation returns, i.e. how much of the stand around it is canopy (FR-EV-3)."""
+        out = np.zeros(len(xyz))
+        if self.n == 0 or len(xyz) == 0:
+            return out
+        if self._canopy is None:
+            size = 2 * int(round(params.value(self.book, "veg.forest_radius") / self.cell)) + 1
+            self._canopy = ndimage.uniform_filter(self.occupied.astype(float), size=size, mode="constant", cval=0.0)
+        i = np.floor((xyz[:, 0] - self.x0) / self.cell).astype(np.int64)
+        j = np.floor((xyz[:, 1] - self.y0) / self.cell).astype(np.int64)
+        ok = (i >= 0) & (j >= 0) & (i < self._canopy.shape[1]) & (j < self._canopy.shape[0])
+        out[ok] = self._canopy[j[ok], i[ok]]
+        return out
 
     def contact(self, xyz: np.ndarray) -> np.ndarray:
         """Per point: some vegetation point lies within `veg.contact_radius`."""
