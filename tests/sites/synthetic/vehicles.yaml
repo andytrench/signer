@@ -1,0 +1,22 @@
+site: synthetic
+reviewed: true
+reviewed_by: 'generated: signer.model.synthetic truth'
+vehicles:
+- id: truck_s1
+  lonlat:
+  - -71.5012324
+  - 42.3997887
+  strip: 0
+  note: ''
+- id: car_s2
+  lonlat:
+  - -71.4998368
+  - 42.4000396
+  strip: 0
+  note: ''
+- id: truck_b
+  lonlat:
+  - -71.5019842
+  - 42.3997864
+  strip: 1
+  note: ''

@@ -319,6 +319,7 @@ class Exclusion:
     point_count: int
     centroid: tuple[float, float, float]
     bbox: tuple[float, float, float, float, float, float]  # xmin, ymin, zmin, xmax, ymax, zmax
+    flags: list[str] = field(default_factory=list)  # e.g. FR-WF-2:sparse_point for stage 8 left-out returns
 
     def __post_init__(self) -> None:
         if self.reason not in EXCLUSION_REASONS:

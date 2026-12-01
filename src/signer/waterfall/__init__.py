@@ -19,7 +19,7 @@ from __future__ import annotations
 import copy
 import itertools
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 import numpy as np
 
@@ -27,22 +27,26 @@ from signer.evidence.types import Cluster, Evidence, Label
 from signer.model import parts as P
 from signer.model.points import PointSet
 from signer.model.provenance import measured
-from signer.model.schema import Placement, Road, Structure
+from signer.model.schema import Exclusion, Placement, Road, Structure
 from signer.model.serialize import stable_id
 from signer.rules.book import RuleBook, default_book
 from signer.waterfall import params
 from signer.waterfall.build import StructureStats, build_objects, cell_size, is_sparse
 from signer.waterfall.geometry import Obstacles, in_columns, near_distance
 
-__all__ = ["WaterfallResult", "explained", "run"]
+__all__ = ["SPARSE_POINT", "WaterfallResult", "explained", "run"]
 
 ORPHAN = "FR-WF-6:orphan"
+
+
+SPARSE_POINT = "FR-WF-2:sparse_point"
 
 
 @dataclass
 class WaterfallResult:
     structures: list[Structure]
     coverage: dict
+    exclusions: list[Exclusion] = field(default_factory=list)  # left-out sparse returns, logged as noise (AC-H8)
 
 
 def run(points: PointSet, evidence: Evidence, structures: list[Structure], book: RuleBook | None = None, *,
@@ -79,7 +83,22 @@ def run(points: PointSet, evidence: Evidence, structures: list[Structure], book:
         for obj in objs:
             for pr in P.waterfall_columns(obj, st.id):
                 obstacles.add(pr)
-    return WaterfallResult(out, coverage(xyz, evidence, out, stats, book))
+    cov = coverage(xyz, evidence, out, stats, book)
+    return WaterfallResult(out, cov, sparse_exclusions(xyz, evidence, out, stats, book))
+
+
+def sparse_exclusions(xyz: np.ndarray, evidence: Evidence, structures: list[Structure],
+                      stats: dict[str, StructureStats], book: RuleBook) -> list[Exclusion]:
+    """One noise exclusion per static return that FR-WF-2 left out and nothing else explains (AC-H8)."""
+    idx = np.array(sorted({int(k) for s in stats.values() for k in s.sparse_idx}), dtype=np.int64)
+    if not len(idx):
+        return []
+    templ, wf = explained(xyz[idx], structures, book)
+    out = []
+    for k in idx[~(templ | wf)]:
+        p = tuple(round(float(v), 3) for v in xyz[k])
+        out.append(Exclusion(stable_id("ex", "noise", *p), "noise", 1, p, p + p, [SPARSE_POINT]))
+    return sorted(out, key=lambda e: e.id)
 
 
 def structure_points(st: Structure, clusters: dict[str, Cluster], static: np.ndarray) -> np.ndarray:

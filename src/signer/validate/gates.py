@@ -12,6 +12,7 @@ from pathlib import Path
 import numpy as np
 from scipy.sparse import coo_matrix
 from scipy.sparse.csgraph import connected_components
+from scipy.spatial import cKDTree
 from shapely.geometry import MultiPoint, Point
 
 from signer.evidence.types import Label
@@ -38,6 +39,7 @@ VEHICLE_PLAN = 1.5  # m, AC-H9 plan distance to a listed vehicle
 NEAR_TOP = 0.5  # m, AC-A1 held-out point within this of the span top
 TOP_CELL = 0.5  # m, AC-A1 plan cell keeping its highest return
 BELOW_FLOOR = "FR-SG-8:below_floor"
+LOGGED_POINT = "FR-WF-2:sparse_point"  # AC-H8: a return left out with a logged reason (noise)
 SUPPORT_PARTS = ("support_leg", "footing")
 OVERHEAD = ("OH-TRUSS", "OH-TUBE", "OH-CANT", "OH-BFLY", "OH-BRDG", "OH-TOLL", "OH-DMS", "TP-CANOPY", "BB", "UNK-OH")
 
@@ -94,7 +96,7 @@ def run_gates(model: SignerModel, meshes, points, evidence, references=None, *, 
     gates = [
         gate_h1(model, meshes, parts, val3dity),
         gate_h2(model, refs, matches),
-        gate_h3(parts, ctx),
+        gate_h3(parts, ctx, model.roads),
         gate_h4(model, by_st, surface),
         gate_h5(rerun_hashes),
         gate_h6(model, meshes),
@@ -243,9 +245,22 @@ def _measured_below_floor(p: Part) -> bool:
     return prov is not None and prov.source == Source.MEASURED and BELOW_FLOOR in prov.flags
 
 
-def gate_h3(parts: list[Part], ctx) -> GateResult:
+def _carriageway(x: np.ndarray, y: np.ndarray, roads) -> np.ndarray:
+    """Per sample: inside some road's paved width (centreline distance < width / 2)."""
+    from shapely.geometry import LineString
+    from shapely.vectorized import contains
+
+    inside = np.zeros(len(x), dtype=bool)
+    for rd in roads or []:
+        if len(rd.coords) >= 2:
+            inside |= contains(LineString(rd.coords).buffer(rd.width / 2, cap_style=2), x, y)
+    return inside
+
+
+def gate_h3(parts: list[Part], ctx, roads=None) -> GateResult:
     """No part bottom below the floor over the travel envelope, except measured geometry
-    flagged FR-SG-8:below_floor (FR-SG-8 to FR-SG-10)."""
+    flagged FR-SG-8:below_floor (FR-SG-8 to FR-SG-10). Supports and footings stand on the
+    ground and are not floor-limited (D-020); they must stay off the paved carriageway (D-022)."""
     if ctx is None:
         return _result("AC-H3", True, False, "no context", {}, ["AC-H3:no context"])
     floor, env = FastGrid(ctx.floor), FastGrid(ctx.envelope)
@@ -254,6 +269,11 @@ def gate_h3(parts: list[Part], ctx) -> GateResult:
     worst = 0.0
     for p in parts:
         x, y = p.footprint_samples()
+        if p.kind in ("support_leg", "footing"):
+            if _carriageway(x, y, roads).any():
+                checked += 1
+                viol.append(f"AC-H3:support_in_carriageway:{p.id}")
+            continue
         over = env.sample(x, y) >= 0.5
         if not over.any():
             continue
@@ -367,8 +387,9 @@ def gate_h4(model: SignerModel, by_st, surface: FastGrid | None) -> GateResult:
                 continue
             cols = [p for p in sparts if p.waterfall and p.element is obj]
             pool = cols + parents
-            touch = any(P.overlap_depth(pool[i].prism, pool[j].prism) >= -CONTACT
-                        for i, j in box_pairs(pool, pad=CONTACT) if i < len(cols) <= j)
+            reach = max(CONTACT, obj.cell)  # D-022: lateral contact is resolved to one cell
+            touch = any(P.overlap_depth(pool[i].prism, pool[j].prism) >= -reach
+                        for i, j in box_pairs(pool, pad=reach) if i < len(cols) <= j)
             if not touch:
                 viol.append(f"AC-H4:child_detached:{obj.id}:{obj.parent_id}")
     values = {"structures": len(model.structures), "waterfall_children": n_children}
@@ -494,6 +515,11 @@ def _explain(model: SignerModel, parts: list[Part], points, evidence) -> dict | 
             bot = np.array([c.bottom for c in obj.cells])[k[hit]]
             z = xyz[rest[hit], 2]
             ok[rest[hit][(z >= bot - EXPLAIN_COLUMN_Z) & (z <= top + EXPLAIN_COLUMN_Z)]] = True
+    logged = np.array([e.centroid for e in model.exclusions if LOGGED_POINT in e.flags], dtype=float).reshape(-1, 3)
+    if len(logged) and len(xyz):
+        rest = np.flatnonzero(~ok)
+        d, _ = cKDTree(logged).query(xyz[rest])
+        ok[rest[d <= 1e-3]] = True
     return {"index": idx, "xyz": xyz, "cluster": np.array(cid, dtype=object), "band": np.array(band, dtype=object),
             "explained": ok}
 

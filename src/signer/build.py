@@ -40,11 +40,14 @@ def run_stages(inputs: io.UnitInputs, book: RuleBook, *, waterfall: bool = True)
     unit.density_overhead = ev.density_overhead
     structures, hints = fit.run(inputs.points, ev, inputs.roads, inputs.hints, book, unit)
     coverage: dict = {}
+    exclusions = ev.exclusions()
     if waterfall:
         result = waterfall_stage.run(inputs.points, ev, structures, book, roads=inputs.roads)
         structures, coverage = result.structures, result.coverage
+        exclusions += result.exclusions
     model = SignerModel(unit=unit, frame=inputs.frame, context=ev.context, roads=inputs.roads,
-                        structures=sorted(structures, key=lambda s: s.id), exclusions=ev.exclusions(),
+                        structures=sorted(structures, key=lambda s: s.id),
+                        exclusions=sorted(exclusions, key=lambda e: e.id),
                         hints=sorted(hints, key=lambda h: h.id), flags=sorted(set(ev.flags)))
     meshes = solids.generate(model)
     return StageOutput(model, meshes, ev, coverage)

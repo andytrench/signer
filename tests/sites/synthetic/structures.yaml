@@ -1,0 +1,43 @@
+site: synthetic
+reviewed: true
+reviewed_by: 'generated: signer.model.synthetic truth'
+structures:
+- id: syn_truss
+  family: OH-TRUSS
+  lonlat:
+  - -71.501256
+  - 42.3998359
+  supports:
+  - - -71.5012876
+    - 42.3999688
+  - - -71.5012243
+    - 42.3997029
+  span_m: 30.0
+  top_z: 60.4
+  note: ''
+- id: syn_tube
+  family: OH-TUBE
+  lonlat:
+  - -71.4998206
+  - 42.4000234
+  supports:
+  - - -71.4998459
+    - 42.4001298
+  - - -71.4997953
+    - 42.3999171
+  span_m: 24.0
+  top_z: 59.4
+  note: ''
+unknowns:
+- id: syn_unk_oh
+  family: UNK-OH
+  lonlat:
+  - -71.49887
+  - 42.4001751
+  note: ''
+- id: syn_unk_rs
+  family: UNK-RS
+  lonlat:
+  - -71.4983514
+  - 42.4000692
+  note: ''
