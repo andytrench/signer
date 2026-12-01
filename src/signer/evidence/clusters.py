@@ -14,6 +14,8 @@ from signer.model.points import PointSet
 
 GROUND_CLASS = 2
 ABSORB_PASSES = 4
+ROOF_NEIGHBOURS = 8
+ROOF_TOL = 0.25  # m, RMS of a 3x3 patch of cell tops on a roof plane (scan noise, rooftop clutter)
 
 
 def candidates(points: PointSet, has: np.ndarray, book) -> np.ndarray:
@@ -103,14 +105,21 @@ def pca(xyz: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
 
 def shape_features(xyz: np.ndarray) -> dict[str, float]:
     """Linearity, planarity, scatter (FR-EV-3) from 3D eigenvalues."""
-    w, _ = pca(xyz)
+    w, v = pca(xyz)
     if w[0] <= 1e-12:
-        return {"linearity": 0.0, "planarity": 0.0, "scatter": 0.0}
+        return {"linearity": 0.0, "planarity": 0.0, "scatter": 0.0, "upright": 0.0}
     return {
         "linearity": float((w[0] - w[1]) / w[0]),
         "planarity": float((w[1] - w[2]) / w[0]),
         "scatter": float(w[2] / w[0]),
+        "upright": float(abs(v[2, 0])),  # 1: the main axis is vertical
     }
+
+
+def plane_rms(xyz: np.ndarray) -> float:
+    """RMS distance to the best-fit plane (sqrt of the smallest eigenvalue)."""
+    w, _ = pca(xyz)
+    return float(np.sqrt(w[-1])) if len(xyz) >= 3 else 0.0
 
 
 def line_features(xyz: np.ndarray) -> dict[str, float]:
@@ -186,7 +195,7 @@ def top_cells(xyz: np.ndarray, cell: float = 1.0) -> tuple[np.ndarray, np.ndarra
     return ij[first, 0], ij[first, 1], xyz[first, 2]
 
 
-def roof_share(xyz: np.ndarray, cell: float = 1.0, tol: float = 0.15) -> float:
+def roof_share(xyz: np.ndarray, cell: float = 1.0, tol: float = ROOF_TOL) -> float:
     """Share of top cells whose 3x3 neighbourhood of tops is planar within `tol` RMS."""
     i, j, z = top_cells(xyz, cell)
     if len(z) < 9:
@@ -196,7 +205,7 @@ def roof_share(xyz: np.ndarray, cell: float = 1.0, tol: float = 0.15) -> float:
     total = 0
     for a, b in zip(i.tolist(), j.tolist()):
         nb = [(a + da, b + db) for da in (-1, 0, 1) for db in (-1, 0, 1) if (a + da, b + db) in lut]
-        if len(nb) < 5:
+        if len(nb) < ROOF_NEIGHBOURS:  # interior cells only: eaves and walls are not roof
             continue
         total += 1
         A = np.array([[p[0], p[1], 1.0] for p in nb])

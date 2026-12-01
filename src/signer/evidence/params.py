@@ -39,6 +39,32 @@ DEFAULTS: dict[str, float] = {
     "face.height_min": 0.5,
     "face.inlier_dist": 0.1,
     "face.points_min": 8.0,
+    "veg.k": 16.0,  # neighbours for point features (FR-EV-3)
+    "veg.k_min": 8.0,  # widen past the radius to at least this many
+    "veg.radius": 1.0,  # m
+    "veg.smooth_radius": 2.0,  # m, scatter averaged over this
+    "veg.scatter_min": 0.05,  # ratio, smoothed l3/l1 of a vegetation seed
+    "veg.class_prior": 0.01,  # ratio, added for vendor classes 3 to 5 (weak prior, FR-IN-3)
+    "veg.column_spread": 4.0,  # m, HAS range of the 3x3 m plan neighbourhood of a seed
+    "veg.smooth_count": 16.0,  # count, candidates within the smoothing radius of a seed
+    "veg.seed_cluster_min": 50.0,  # count, smaller connected seed groups are judged as clusters instead
+    "veg.cluster_scatter": 0.06,  # ratio, mean smoothed scatter of a vegetation cluster
+    "veg.cluster_points": 30.0,  # count, smaller clusters are not judged by mean scatter
+    "veg.structured_width": 5.0,  # m, widest footprint of a linear structure
+    "veg.post_width": 1.5,  # m, widest footprint of an upright linear structure (a post or pole)
+    "veg.crown_scatter": 0.07,  # ratio, cluster l3/l1 of a multi-return crown
+    "veg.structured_plane_rms": 0.2,  # m, plane fit residual of a planar structure
+    "veg.contact_radius": 1.5,  # m
+    "veg.contact_share": 0.5,  # ratio: cluster share touching seeds to be vegetation
+    "veg.canopy_gap": 1.0,  # m, a seed this far above a point puts it under canopy
+    "veg.under_share": 0.5,  # ratio: cluster share under canopy to be vegetation
+    "veg.structured_scatter_local": 0.08,  # ratio, highest mean smoothed scatter of a structure
+    "veg.canopy_area": 600.0,  # m2: an unstructured cluster this large in plan is vegetation
+    "veg.structured_points": 20.0,  # count
+    "veg.structured_linearity": 0.9,  # ratio
+    "veg.structured_scatter": 0.05,  # ratio
+    "vehicle.underside_max": 4.0,  # m, lowest return of a single-strip vehicle seen from above (a trailer roof)
+    "vehicle.width_min": 1.0,  # m, narrower road-level clusters are barriers or kerbs, not vehicles
     "holdout.block": 3.0,  # D-011
     "holdout.share": 0.2,
 }
