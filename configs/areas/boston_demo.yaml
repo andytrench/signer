@@ -1,0 +1,26 @@
+# The three PathFacts Boston demo LOS paths (boston_paths manifests, 30 Nov 2026), each the
+# A-Z segment buffered by its corridor half width. Planned into grid units by
+# scripts/plan_area.py (D-027).
+area: boston_demo
+lidar:
+  ept: https://s3-us-west-2.amazonaws.com/usgs-lidar-public/MA_CentralEastern_1_2021/ept.json
+  name: MA_CentralEastern_1_2021
+  year: 2021
+  quality_level: QL1
+grid:
+  lon_step: 0.003     # deg, about 247 m at 42.35 N
+  lat_step: 0.00225   # deg, about 250 m
+  pad_m: 40.0         # read margin around the owned tile (FR-PL-2)
+corridors:
+  - id: pass      # South Boston TS-0000032484 to Prudential BSTPRD, 4.44 km, clears
+    a: [-71.029472, 42.339639]
+    z: [-71.0825, 42.347222]
+    half_width_m: 120.0
+  - id: fail      # One Boston Place to 480 Rutherford, Charlestown, 2.65 km, blocked
+    a: [-71.058417, 42.3585]
+    z: [-71.072111, 42.380056]
+    half_width_m: 120.0
+  - id: notes     # 1 Leighton St, Cambridge to Whidden Hospital, Everett, 5.17 km, pass with notes
+    a: [-71.073028, 42.370028]
+    z: [-71.039722, 42.409444]
+    half_width_m: 120.0
