@@ -2,8 +2,8 @@
 - {text: "Three PathFacts LOS corridors planned as 117 overlapping grid units (D-027)", state: done}
 - {text: "Lidar (MA_CentralEastern_1_2021) and OSM fixtures fetched and pinned (D-028)", state: done}
 - {text: "Round 1 built: 92 units held only on unreviewed references", state: done}
-- {text: "Lane bostonfit: no false sign bridges, supports off the carriageway (AC-H1, AC-H3, AC-H4)", state: in progress}
-- {text: "Lane bostonfloor: no waterfall column below the clearance floor (AC-H3)", state: in progress}
-- {text: "Round 2 rebuild of the failing units and refresh of this page", state: todo}
-- {text: "Signer units in the PathFacts Boston path demo", state: todo}
+- {text: "Lane bostonfit: no false sign bridges, supports off the carriageway (AC-H1, AC-H3, AC-H4; D-030)", state: done}
+- {text: "Lane bostonfloor: no waterfall column below the clearance floor (AC-H3; D-029)", state: done}
+- {text: "Round 2 rebuilt all 117 units: every geometry gate passes, held only on unreviewed references", state: done}
+- {text: "Signer units in the PathFacts Boston path demo, refreshed live", state: done}
 - {text: "Andy reviews the reference lists (AC-H2, AC-H9)", state: waiting}
