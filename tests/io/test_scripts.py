@@ -326,3 +326,30 @@ def test_d_027_progress_row_reads_a_held_unit(tmp_path):
     assert row["families"] == {"OH-TUBE": 1, "UNK-RS": 2} and row["glb_mb"] == 2.0 and row["seconds"] == 61
     assert row["path"] == "out/held/u1"
     assert ap_.unit_row("u2", {"aoi_lonlat": [0, 0, 1, 1]}, tmp_path, None)["state"] == "not built"
+
+
+# ----------------------------------------------------------------------- gallery
+
+gl_ = _load("gallery")
+
+
+def test_gallery_lists_held_units_and_links_them(tmp_path):
+    unit = tmp_path / "out" / "held" / "u1"
+    (unit / "figures").mkdir(parents=True)
+    (unit / "figures" / "plan.png").write_bytes(b"png")
+    (unit / "meshes.glb").write_bytes(b"x" * 1_000_000)
+    (unit / "report.json").write_text(json.dumps({
+        "gates": [{"id": "AC-H2", "hard": True, "passed": False, "skipped": False, "violations": ["a"], "summary": "s"},
+                  {"id": "AC-H3", "hard": True, "passed": True, "skipped": False, "violations": []}],
+        "structures": [{"family": "OH-TRUSS"}, {"family": "UNK-OH"}]}))
+    cfg = tmp_path / "gallery.yaml"
+    cfg.write_text(yaml.safe_dump({"real": [{"id": "u1", "name": "One", "build": "out"}],
+                                   "synthetic": [{"id": "u2", "build": "out"}]}))
+    site = tmp_path / "site"
+    assert gl_.main(["--config", str(cfg), "--site", str(site), "--root", str(tmp_path)]) == 0
+    cards = json.loads((site / "gallery" / "status.json").read_text())["cards"]
+    one, two = cards
+    assert (one["section"], one["state"], one["geometry_ok"], one["figure"]) == ("real", "held", True, "plan.png")
+    assert one["families"] == {"OH-TRUSS": 1, "UNK-OH": 1} and one["glb_mb"] == 1.0
+    assert one["path"] == "gallery/units/u1" and (site / "gallery" / "units" / "u1" / "meshes.glb").is_file()
+    assert (two["section"], two["state"], two.get("path")) == ("synthetic", "not built", None)

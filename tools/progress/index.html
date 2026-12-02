@@ -1,9 +1,10 @@
 <!doctype html>
-<!-- Signer area progress (D-027): reads <area>/status.json written by scripts/area_progress.py and polls it. -->
+<!-- Signer demo. Gallery tab: gallery/status.json from scripts/gallery.py. Area tab (D-027): <area>/status.json
+     from scripts/area_progress.py. Both are polled, so units appear as they build. -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Signer progress</title>
+<title>Signer demo</title>
 <style>
   body { font: 14px system-ui, sans-serif; margin: 20px 32px; color: #222; max-width: 1300px; }
   h1 { margin: 0 0 2px; } .sub { color: #666; margin: 0 0 14px; font-size: 13px; }
@@ -23,10 +24,34 @@
   th { cursor: pointer; background: #f4f6f8; position: sticky; top: 0; }
   .fail { color: #c62828; } .ok { color: #1a7f37; } .muted { color: #888; }
   a { color: #2d5d8a; } select { font: inherit; }
+  .tabs { display: flex; gap: 4px; border-bottom: 2px solid #2d5d8a; margin: 10px 0 16px; }
+  .tabs button { font: inherit; padding: 6px 16px; border: 1px solid #ccd; border-bottom: none; border-radius: 8px 8px 0 0;
+                 background: #eef2f6; cursor: pointer; }
+  .tabs button.on { background: #2d5d8a; color: #fff; border-color: #2d5d8a; }
+  section[hidden] { display: none; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 14px; margin-bottom: 18px; }
+  .card { border: 1px solid #ddd; border-radius: 8px; padding: 10px; font-size: 13px; }
+  .card img { width: 100%; height: 240px; object-fit: contain; background: #f7f9fb; border-radius: 4px; }
+  .card .noimg { height: 240px; display: flex; align-items: center; justify-content: center; background: #f7f9fb; color: #888; }
+  .btn { display: inline-block; padding: 3px 10px; margin: 4px 6px 0 0; border-radius: 6px; background: #2d5d8a; color: #fff;
+         text-decoration: none; font-size: 12px; }
 </style>
 </head>
 <body>
-<h1>Signer <span id="area"></span></h1>
+<h1>Signer: roadside signs and overhead structures</h1>
+<div class="tabs"><button data-tab="gallery">Gallery</button><button data-tab="area">Boston progress</button></div>
+<section id="tab-gallery">
+<p class="sub">Held units are shown as they build: "held" means a hard gate fails, so what you see is work in progress.
+  "References only" means every geometry gate passes and only the unreviewed reference lists (AC-H2, AC-H9) hold it.
+  In 3D: left-drag to orbit, right-drag to pan, scroll to zoom.</p>
+<h2>Real sites (lidar + OSM)</h2>
+<div class="grid" id="g-real"></div>
+<h2>Synthetic scenes</h2>
+<div class="grid" id="g-synthetic"></div>
+<p class="sub" id="g-sub"></p>
+</section>
+<section id="tab-area" hidden>
+<h2 style="margin-top:0">Area <span id="area"></span></h2>
 <p class="sub" id="sub">loading…</p>
 <div class="kpis" id="kpis"></div>
 <ul class="steps" id="steps"></ul>
@@ -41,6 +66,7 @@
     <table><thead><tr id="head"></tr></thead><tbody id="rows"></tbody></table>
   </div>
 </div>
+</section>
 <script>
 const area = new URLSearchParams(location.search).get("area") || "boston_demo";
 const colour = u => u.state === "published" ? "#1a7f37" : u.state === "held" ? (u.geometry_ok ? "#e0a100" : "#c62828") : "#bbb";
@@ -113,9 +139,44 @@ function load() {
   fetch(`${area}/status.json?t=${Date.now()}`).then(r => r.json()).then(d => { data = d; render(); })
     .catch(() => { document.getElementById("sub").textContent = `No status yet: run scripts/area_progress.py ${area} --build <out>.`; });
 }
+function stateText(c) {
+  if (c.state === "published") return `<span class="ok">published</span>`;
+  if (c.state === "held") return c.geometry_ok ? `<span style="color:#9a6700">held on references only</span>`
+                                               : `<span class="fail">held on geometry</span>`;
+  return `<span class="muted">${c.state}</span>`;
+}
+
+function loadGallery() {
+  fetch(`gallery/status.json?t=${Date.now()}`).then(r => r.json()).then(d => {
+    for (const section of ["real", "synthetic"]) {
+      document.getElementById("g-" + section).innerHTML = d.cards.filter(c => c.section === section).map(c => {
+        const view = c.path ? `viewer.html?glb=${c.path}/meshes.glb` : null;
+        const img = c.path && c.figure ? `<a href="${view}" target="_blank"><img src="${c.path}/figures/${c.figure}?t=${Date.now()}"></a>`
+                                       : `<div class="noimg">${c.path ? "no figure" : "not built yet"}</div>`;
+        const links = c.path ? `<a class="btn" href="${view}" target="_blank">Interactive</a>` +
+          `<a class="btn" href="${c.path}/figures/plan.png" target="_blank">Plan</a>` +
+          `<a class="btn" href="${c.path}/report.md" target="_blank">Gate report</a>` : "";
+        return `<div class="card">${img}<div><b>${c.name}</b></div><div>${stateText(c)}</div>` +
+          `<div class="muted">${fams(c)}${c.glb_mb != null ? " · " + c.glb_mb + " MB" : ""}${c.built ? " · built " + c.built : ""}</div>` +
+          `<div>${hard(c)}</div>${links}</div>`;
+      }).join("") || `<p class="muted">none listed in configs/gallery.yaml</p>`;
+    }
+    document.getElementById("g-sub").textContent = `Gallery generated ${d.generated}. Refreshes every minute.`;
+  }).catch(() => { document.getElementById("g-sub").textContent = "No gallery yet: run scripts/gallery.py."; });
+}
+
+function show(tab) {
+  document.querySelectorAll(".tabs button").forEach(b => b.classList.toggle("on", b.dataset.tab === tab));
+  document.querySelectorAll("section").forEach(s => s.hidden = s.id !== "tab-" + tab);
+}
+document.querySelectorAll(".tabs button").forEach(b => b.onclick = () => { location.hash = b.dataset.tab; });
+addEventListener("hashchange", () => show(location.hash.slice(1) || "gallery"));
+show(location.hash.slice(1) || "gallery");
+
 document.getElementById("corr").onchange = render;
 load();
-setInterval(load, 60000);
+loadGallery();
+setInterval(() => { load(); loadGallery(); }, 60000);
 </script>
 </body>
 </html>

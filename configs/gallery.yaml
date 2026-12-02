@@ -1,0 +1,23 @@
+# Gallery cards on the Signer demo page (scripts/gallery.py, tools/progress/index.html#gallery).
+# `build` is the output root of `signer build --out` (published/ and held/ per unit),
+# relative to the repo root. A unit that is not built yet shows as "not built".
+real:
+  - id: ma_i90_framingham
+    name: "I-90 Framingham: toll gantry (OH-TOLL)"
+    build: data/out/gallery
+  - id: boston_demo_w23687_n18820
+    name: "Boston: truss and monotube sign bridges with hanging panels"
+    build: data/out/boston_demo
+  - id: boston_demo_w23691_n18836
+    name: "Boston: small truss over a street"
+    build: data/out/boston_demo
+  - id: boston_demo_w23689_n18831
+    name: "Boston: elevated viaduct, kept as unknown overhead (not a sign bridge)"
+    build: data/out/boston_demo
+  - id: boston_demo_w23683_n18818
+    name: "Boston: roadside objects and the overpass floor"
+    build: data/out/boston_demo
+synthetic:
+  - id: synthetic
+    name: "Synthetic road: truss, monotube with bracket, unknown objects, vehicles"
+    build: data/out/gallery
