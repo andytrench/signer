@@ -44,6 +44,8 @@
 <p class="sub">Held units are shown as they build: "held" means a hard gate fails, so what you see is work in progress.
   "References only" means every geometry gate passes and only the unreviewed reference lists (AC-H2, AC-H9) hold it.
   In 3D: left-drag to orbit, right-drag to pan, scroll to zoom.</p>
+<h2>Milestones</h2>
+<table id="g-milestones" style="margin-bottom:16px; white-space:normal"></table>
 <h2>Real sites (lidar + OSM)</h2>
 <div class="grid" id="g-real"></div>
 <h2>Synthetic scenes</h2>
@@ -161,6 +163,11 @@ function loadGallery() {
           `<div>${hard(c)}</div>${links}</div>`;
       }).join("") || `<p class="muted">none listed in configs/gallery.yaml</p>`;
     }
+    const ms = d.milestones || [], tone = t => /^Done/.test(t) ? "ok" : /^Not started/.test(t) ? "muted" : "";
+    document.getElementById("g-milestones").innerHTML = ms.length ? "<tr><th>Milestone</th><th>Scope</th><th>Status</th></tr>" +
+      ms.map(m => `<tr><td style="white-space:normal"><b>${m.milestone}</b></td><td style="white-space:normal">${m.scope || ""}</td>` +
+        `<td style="white-space:normal" class="${tone(m.status || "")}">${m.status || ""}</td></tr>`).join("")
+      : `<tr><td class="muted">No milestone table in docs/RND_PILOT.md</td></tr>`;
     document.getElementById("g-sub").textContent = `Gallery generated ${d.generated}. Refreshes every minute.`;
   }).catch(() => { document.getElementById("g-sub").textContent = "No gallery yet: run scripts/gallery.py."; });
 }

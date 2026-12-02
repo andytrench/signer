@@ -353,3 +353,12 @@ def test_gallery_lists_held_units_and_links_them(tmp_path):
     assert one["families"] == {"OH-TRUSS": 1, "UNK-OH": 1} and one["glb_mb"] == 1.0
     assert one["path"] == "gallery/units/u1" and (site / "gallery" / "units" / "u1" / "meshes.glb").is_file()
     assert (two["section"], two["state"], two.get("path")) == ("synthetic", "not built", None)
+
+
+def test_gallery_reads_the_milestone_table(tmp_path):
+    md = tmp_path / "RND_PILOT.md"
+    md.write_text("# M\n\n| Milestone | Scope | Status |\n|---|---|---|\n| 1. One | a | Done 2026-12-01 |\n"
+                  "| 2. Two | b | Not started |\n\nAfter.\n\n| Gate | Result |\n|---|---|\n| x | y |\n")
+    assert gl_.milestones(md) == [{"milestone": "1. One", "scope": "a", "status": "Done 2026-12-01"},
+                                  {"milestone": "2. Two", "scope": "b", "status": "Not started"}]
+    assert gl_.milestones(tmp_path / "missing.md") == []

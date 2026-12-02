@@ -5,7 +5,9 @@ Reads `configs/gallery.yaml` (real-site and synthetic cards, each a unit id and 
 build root it lives in) and writes `<site>/gallery/status.json` for the Gallery tab of
 `tools/progress/index.html`. Each built unit is linked as `<site>/gallery/units/<id>`,
 so the page shows its plan figure and opens its GLB in the viewer. Held units are
-shown too, marked held, so the gallery shows work in progress as it builds:
+shown too, marked held, so the gallery shows work in progress as it builds. The
+milestone table in `docs/RND_PILOT.md` is copied in as well, so the page shows
+milestone status from the one record:
 
     python scripts/gallery.py
     python -m http.server 8780 --bind 127.0.0.1 -d data/site
@@ -52,6 +54,20 @@ def card(entry: dict, section: str, root: Path) -> dict:
     return row
 
 
+def milestones(md: Path) -> list[dict]:
+    """Rows of the first table in `md` whose header starts with "Milestone"."""
+    rows, inside = [], False
+    for line in md.read_text().splitlines() if md.exists() else []:
+        cells = [c.strip() for c in line.strip().strip("|").split("|")] if line.startswith("|") else None
+        if cells and cells[0] == "Milestone":
+            inside = True
+        elif inside and cells is None:
+            break
+        elif inside and not set(cells[0]) <= set("-: "):
+            rows.append(dict(zip(("milestone", "scope", "status"), cells, strict=False)))
+    return rows
+
+
 def _link(link: Path, target: Path) -> None:
     rel = os.path.relpath(target.resolve(), link.parent.resolve())
     if link.is_symlink() and os.readlink(link) != rel:
@@ -65,6 +81,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--config", type=Path, default=ROOT / "configs" / "gallery.yaml")
     ap.add_argument("--site", type=Path, default=ROOT / "data" / "site", help="folder the static server serves")
     ap.add_argument("--root", type=Path, default=ROOT, help="what the config's build paths are relative to")
+    ap.add_argument("--milestones", type=Path, default=ROOT / "docs" / "RND_PILOT.md")
     args = ap.parse_args(argv)
 
     cfg = yaml.safe_load(args.config.read_text()) or {}
@@ -76,7 +93,8 @@ def main(argv: list[str] | None = None) -> int:
         if unit is not None:
             _link(dest / "units" / c["id"], unit)
             c["path"] = f"gallery/units/{c['id']}"
-    doc = {"generated": datetime.datetime.now().strftime("%Y-%m-%d %H:%M"), "cards": cards}
+    doc = {"generated": datetime.datetime.now().strftime("%Y-%m-%d %H:%M"), "cards": cards,
+           "milestones": milestones(args.milestones)}
     tmp = dest / "status.json.tmp"
     tmp.write_text(json.dumps(doc, indent=1))
     tmp.replace(dest / "status.json")
