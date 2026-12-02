@@ -300,3 +300,29 @@ def test_fr_pl_3_sites_yaml_is_deterministic_and_fetchable(tmp_path):
     assert first["lidar_sha256"] == "" and first["osm_sha256"] == ""
     assert first["lidar"]["ept"] == AREA["lidar"]["ept"]
     tomllib.loads(ff.unit_config(next(iter(sites)), first))
+
+
+# ----------------------------------------------------------------- area_progress
+
+ap_ = _load("area_progress")
+
+
+def test_d_027_progress_row_reads_a_held_unit(tmp_path):
+    unit = tmp_path / "held" / "u1"
+    unit.mkdir(parents=True)
+    (unit / "meshes.glb").write_bytes(b"x" * 2_000_000)
+    (unit / "report.json").write_text(json.dumps({
+        "gates": [{"id": "AC-H1", "hard": True, "passed": True, "skipped": False, "violations": []},
+                  {"id": "AC-H2", "hard": True, "passed": False, "skipped": False, "violations": ["a"], "summary": "s"},
+                  {"id": "AC-A10", "hard": False, "passed": False, "skipped": False, "violations": [], "summary": "t"},
+                  {"id": "AC-H7", "hard": True, "passed": False, "skipped": True, "violations": []}],
+        "structures": [{"family": "UNK-RS"}, {"family": "OH-TUBE"}, {"family": "UNK-RS"}], "triangles_total": 12}))
+    logs = tmp_path / "logs"
+    logs.mkdir()
+    (logs / "u1.log").write_text("held\nreal 61.4\nuser 3\n")
+    row = ap_.unit_row("u1", {"corridors": ["p"], "tile_lonlat": [0, 0, 1, 1]}, tmp_path, logs)
+    assert row["state"] == "held" and row["geometry_ok"] is True
+    assert [g["gate"] for g in row["hard"]] == ["AC-H2"] and [g["gate"] for g in row["targets"]] == ["AC-A10"]
+    assert row["families"] == {"OH-TUBE": 1, "UNK-RS": 2} and row["glb_mb"] == 2.0 and row["seconds"] == 61
+    assert row["path"] == "out/held/u1"
+    assert ap_.unit_row("u2", {"aoi_lonlat": [0, 0, 1, 1]}, tmp_path, None)["state"] == "not built"

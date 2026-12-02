@@ -1,0 +1,121 @@
+<!doctype html>
+<!-- Signer area progress (D-027): reads <area>/status.json written by scripts/area_progress.py and polls it. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Signer progress</title>
+<style>
+  body { font: 14px system-ui, sans-serif; margin: 20px 32px; color: #222; max-width: 1300px; }
+  h1 { margin: 0 0 2px; } .sub { color: #666; margin: 0 0 14px; font-size: 13px; }
+  .kpis { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 10px; margin-bottom: 14px; }
+  .kpi { border: 1px solid #ddd; border-radius: 8px; padding: 8px 12px; } .kpi b { display: block; font-size: 24px; }
+  .kpi span { font-size: 12px; color: #666; }
+  .steps { list-style: none; padding: 0; margin: 0 0 14px; } .steps li { padding: 2px 0; }
+  .badge { display: inline-block; min-width: 76px; font-size: 11px; padding: 1px 6px; border-radius: 9px; margin-right: 8px;
+           text-align: center; color: #fff; }
+  .done { background: #1a7f37; } .in.progress, .in_progress { background: #2d5d8a; } .waiting { background: #9a6700; }
+  .todo { background: #888; }
+  .row { display: flex; gap: 18px; align-items: flex-start; }
+  #map { border: 1px solid #ddd; border-radius: 8px; flex: 0 0 420px; }
+  .legend span { display: inline-block; width: 11px; height: 11px; border-radius: 2px; margin: 0 4px 0 10px; vertical-align: -1px; }
+  table { border-collapse: collapse; font-size: 12px; width: 100%; }
+  th, td { border-bottom: 1px solid #eee; padding: 3px 6px; text-align: left; white-space: nowrap; }
+  th { cursor: pointer; background: #f4f6f8; position: sticky; top: 0; }
+  .fail { color: #c62828; } .ok { color: #1a7f37; } .muted { color: #888; }
+  a { color: #2d5d8a; } select { font: inherit; }
+</style>
+</head>
+<body>
+<h1>Signer <span id="area"></span></h1>
+<p class="sub" id="sub">loading…</p>
+<div class="kpis" id="kpis"></div>
+<ul class="steps" id="steps"></ul>
+<div class="row">
+  <div>
+    <svg id="map" width="420" height="520"></svg>
+    <div class="legend"><span style="background:#1a7f37"></span>published<span style="background:#e0a100"></span>held on
+      references only<span style="background:#c62828"></span>held on geometry<span style="background:#bbb"></span>not built</div>
+  </div>
+  <div style="flex:1; max-height: 560px; overflow: auto">
+    <label>Corridor <select id="corr"><option value="">all</option></select></label>
+    <table><thead><tr id="head"></tr></thead><tbody id="rows"></tbody></table>
+  </div>
+</div>
+<script>
+const area = new URLSearchParams(location.search).get("area") || "boston_demo";
+const colour = u => u.state === "published" ? "#1a7f37" : u.state === "held" ? (u.geometry_ok ? "#e0a100" : "#c62828") : "#bbb";
+const mins = s => s == null ? "" : s < 90 ? s + " s" : Math.round(s / 60) + " min";
+const cols = [["id", "unit"], ["state", "state"], ["hard", "failed hard gates"], ["fam", "structures"], ["glb_mb", "GLB MB"],
+              ["seconds", "build"], ["links", ""]];
+let data = null, sortKey = "id", sortDir = 1;
+
+function fams(u) { return Object.entries(u.families || {}).map(([k, v]) => `${k} ${v}`).join(", "); }
+function hard(u) { return u.hard.map(g => `<span class="${["AC-H2", "AC-H9"].includes(g.gate) ? "muted" : "fail"}"
+  title="${g.summary.replace(/"/g, "&quot;")}">${g.gate}${g.n ? " (" + g.n + ")" : ""}</span>`).join(" "); }
+function links(u) {
+  if (!u.path) return "";
+  const p = `${area}/${u.path}`;
+  return `<a href="viewer.html?glb=${p}/meshes.glb" target="_blank">3D</a> · <a href="${p}/figures/plan.png" target="_blank">plan</a>` +
+         ` · <a href="${p}/report.md" target="_blank">report</a>`;
+}
+function val(u, k) {
+  if (k === "hard") return u.hard.length; if (k === "fam") return Object.values(u.families || {}).reduce((a, b) => a + b, 0);
+  return u[k] ?? "";
+}
+
+function render() {
+  const d = data, sel = document.getElementById("corr").value;
+  const U = d.units.filter(u => !sel || u.corridors.includes(sel));
+  const n = f => d.units.filter(f).length, sum = k => d.units.reduce((a, u) => a + (u[k] || 0), 0);
+  const fam = {}; d.units.forEach(u => Object.entries(u.families || {}).forEach(([k, v]) => fam[k] = (fam[k] || 0) + v));
+  document.getElementById("area").textContent = d.area;
+  document.getElementById("sub").textContent = `Build round ${d.build_round}, ${d.branch} ${d.head}; status generated ` +
+    `${d.generated}. Refreshes every minute.`;
+  const kpi = (v, t) => `<div class="kpi"><b>${v}</b><span>${t}</span></div>`;
+  document.getElementById("kpis").innerHTML = [
+    kpi(d.units.length, "units"), kpi(n(u => u.state === "published"), "published"),
+    kpi(n(u => u.state === "held" && u.geometry_ok), "held on references only"),
+    kpi(n(u => u.state === "held" && !u.geometry_ok), "held on geometry"), kpi(n(u => u.state === "not built"), "not built"),
+    kpi(Object.entries(fam).filter(([k]) => !k.startsWith("UNK")).reduce((a, [, v]) => a + v, 0), "templated structures"),
+    kpi((fam["UNK-OH"] || 0) + " / " + (fam["UNK-RS"] || 0), "unknown overhead / roadside"),
+    kpi((sum("glb_mb") / 1000).toFixed(2) + " GB", "GLB total"), kpi((sum("seconds") / 3600).toFixed(1) + " h", "build time"),
+  ].join("");
+  document.getElementById("steps").innerHTML = (d.steps || []).map(s =>
+    `<li><span class="badge ${s.state.replace(" ", "_")}">${s.state}</span>${s.text}</li>`).join("");
+  const corr = document.getElementById("corr");
+  if (corr.options.length === 1) [...new Set(d.units.flatMap(u => u.corridors))].sort().forEach(c => corr.add(new Option(c, c)));
+  map(d.units, U);
+  document.getElementById("head").innerHTML = cols.map(([k, t]) => `<th data-k="${k}">${t}</th>`).join("");
+  document.querySelectorAll("#head th").forEach(th => th.onclick = () => {
+    sortDir = sortKey === th.dataset.k ? -sortDir : 1; sortKey = th.dataset.k; render(); });
+  const rows = [...U].sort((a, b) => { const x = val(a, sortKey), y = val(b, sortKey); return (x > y ? 1 : x < y ? -1 : 0) * sortDir; });
+  document.getElementById("rows").innerHTML = rows.map(u => `<tr id="r-${u.id}"><td>${u.id}</td>` +
+    `<td style="color:${colour(u)}">${u.state}</td><td>${hard(u)}</td><td>${fams(u)}</td><td>${u.glb_mb ?? ""}</td>` +
+    `<td>${mins(u.seconds)}</td><td>${links(u)}</td></tr>`).join("");
+}
+
+function map(all, shown) {
+  const svg = document.getElementById("map"), W = 420, H = 520, pad = 10;
+  const t = all.map(u => u.tile), lon0 = Math.min(...t.map(b => b[0])), lon1 = Math.max(...t.map(b => b[2]));
+  const lat0 = Math.min(...t.map(b => b[1])), lat1 = Math.max(...t.map(b => b[3]));
+  const k = Math.cos((lat0 + lat1) / 2 * Math.PI / 180);
+  const s = Math.min((W - 2 * pad) / ((lon1 - lon0) * k), (H - 2 * pad) / (lat1 - lat0));
+  const X = lon => pad + (lon - lon0) * k * s, Y = lat => H - pad - (lat - lat0) * s;
+  const on = new Set(shown.map(u => u.id));
+  svg.innerHTML = all.map(u => { const [w, so, e, n] = u.tile;
+    return `<rect x="${X(w)}" y="${Y(n)}" width="${X(e) - X(w)}" height="${Y(so) - Y(n)}" fill="${colour(u)}"
+      fill-opacity="${on.has(u.id) ? 0.85 : 0.2}" stroke="#fff" stroke-width="0.5"><title>${u.id} ${u.state}</title></rect>`; }).join("");
+  svg.querySelectorAll("rect").forEach((r, i) => r.onclick = () =>
+    document.getElementById("r-" + all[i].id)?.scrollIntoView({ block: "center" }));
+}
+
+function load() {
+  fetch(`${area}/status.json?t=${Date.now()}`).then(r => r.json()).then(d => { data = d; render(); })
+    .catch(() => { document.getElementById("sub").textContent = `No status yet: run scripts/area_progress.py ${area} --build <out>.`; });
+}
+document.getElementById("corr").onchange = render;
+load();
+setInterval(load, 60000);
+</script>
+</body>
+</html>
