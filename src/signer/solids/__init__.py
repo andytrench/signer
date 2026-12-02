@@ -5,7 +5,7 @@ Contract:
     generate(model: SignerModel, *, profile: str = "analytic", lod: int = 0) -> list[Mesh]
         Every template prism and every waterfall object of every structure as a
         closed Mesh with normals and UVs; sorted by mesh id.
-    hang(bottom_measured, top, floor, book) -> tuple[float, float, list[str]]
+    hang(bottom_measured, top, floor, book) -> tuple[float, float, float, list[str]]
         FR-SG-8: (extension, bottom, flags) for one cell.
     waterfall_meshes(obj: WaterfallObject, structure: Structure) -> list[Mesh]
         FR-SG-7: the stepped solid(s) of one waterfall object.
