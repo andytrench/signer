@@ -15,7 +15,7 @@ import numpy as np
 from signer.classify import Assessment, lower_chord, lower_chord_bottom
 from signer.conflate import Candidate, road_ref
 from signer.fit.params import value
-from signer.fit.section import Section
+from signer.fit.section import Section, span_skew
 from signer.model import parts as P
 from signer.model.provenance import Provenance, Source
 from signer.model.schema import TEMPLATE_OF, Attachment, Footing, Panel, Placement, Span, Structure, Support
@@ -62,7 +62,7 @@ def fit_bridge(points, cand: Candidate, asm: Assessment, evidence, roads, book, 
 
     ref = road_ref(roads, float(ox), float(oy))
     rh = ref.heading if ref is not None else None
-    skew = 0.0 if rh is None else (sec.heading + math.pi / 2 - rh + math.pi / 2) % math.pi - math.pi / 2
+    skew = 0.0 if rh is None else span_skew(sec.heading, rh)
     pl = Placement(float(ox), float(oy), sec.heading, [ref.road_id] if ref else [], rh, float(skew),
                    ref.station if ref else None, ref.offset if ref else None, _measured(len(sec.idx)))
     st = Structure(sid, asm.family, pl, cluster_ids=list(cand.cluster_ids), family_confidence=asm.confidence,

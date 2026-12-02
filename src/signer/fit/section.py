@@ -19,6 +19,7 @@ from signer.model import parts as P
 U_BIN = 1.0  # m, coverage bins along the span
 Z_BIN = 0.1  # m
 V_BIN = 0.05  # m
+DECK_CELL = 0.5  # m, plan cells of the deck width (FR-EV-4)
 
 
 @dataclass
@@ -65,6 +66,26 @@ class Section:
 
 def wrap(a: float) -> float:
     return (a + math.pi) % (2 * math.pi) - math.pi
+
+
+def span_skew(heading: float, road_heading: float) -> float:
+    """Skew of a span to its road in (-pi/2, pi/2]: 0 for a square crossing, +-pi/2 along the road."""
+    return (heading + math.pi / 2 - road_heading + math.pi / 2) % math.pi - math.pi / 2
+
+
+def deck_share(sec: Section, book) -> float:
+    """FR-EV-4: share of the span's 1 m bins over the envelope whose returns within
+    classify.deck_band of the top are wider along the road than classify.deck_width."""
+    if sec.top_z is None:
+        return 0.0
+    m = (sec.over_env & np.isfinite(sec.has) & (sec.has >= book.value("band.overhead_low"))
+         & (sec.z >= sec.top_z - value(book, "classify.deck_band")))
+    if not m.any():
+        return 0.0
+    cells = np.unique(np.column_stack([np.floor(sec.u[m] / U_BIN), np.floor(sec.v[m] / DECK_CELL)]).astype(np.int64),
+                      axis=0)
+    _, n = np.unique(cells[:, 0], return_counts=True)
+    return float((n * DECK_CELL > value(book, "classify.deck_width")).mean())
 
 
 def orient(heading: float, road_heading: float | None) -> float:

@@ -4,7 +4,8 @@ Contract:
 
     run(points, evidence, roads, hints, book, unit) -> tuple[list[Structure], list[Hint]]
         One Structure per static cluster group. OH-TRUSS and OH-TUBE are fitted
-        from their templates, OH-TOLL from the truss template (D-018); every other family and UNK-OH / UNK-RS come back
+        from their templates, OH-TOLL from the truss template (D-018), unless the fitted template
+        fails `fit.checks` (then UNK-OH); every other family and UNK-OH / UNK-RS come back
         with placement, family, confidence and cluster_ids but no template parts,
         for the waterfall step. Hints come back with structure_id or a reason.
 
@@ -22,9 +23,10 @@ import numpy as np
 
 
 def run(points, evidence, roads, hints, book, unit):
-    from signer.classify import classify
+    from signer.classify import Assessment, classify
     from signer.complete import complete
     from signer.conflate import group, resolve_hints
+    from signer.fit.checks import reject_reasons
     from signer.fit.template import fit_bridge
     from signer.model.schema import TEMPLATE_OF
     from signer.model.serialize import stable_id
@@ -40,7 +42,13 @@ def run(points, evidence, roads, hints, book, unit):
             own = np.zeros(len(points), dtype=bool)
             own[cand.index] = True
             complete(st, points, evidence, book, own)
-            residual_provenance(st, points, cand.index, book)
+            reasons = reject_reasons(st, evidence, roads, book)
+            if reasons:
+                asm = Assessment("UNK-OH", 0.4, asm.family, True, True, asm.section, None,
+                                 asm.flags + [f"FR-CL-1:rejected:{r}" for r in reasons] + ["FR-CL-3:unknown"])
+                st = unknown_structure(points, cand, asm, book, era, sid)
+            else:
+                residual_provenance(st, points, cand.index, book)
         else:
             st = unknown_structure(points, cand, asm, book, era, sid)
         if era != "*":

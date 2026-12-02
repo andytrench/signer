@@ -233,3 +233,63 @@ high = 90.0
 unit = "pct"
 origin = "placeholder: engineering judgement, unverified (lane realsite, tuned on ma_i90_framingham)"
 placeholder = true
+
+[[rule]]
+id = "classify.min_columns"
+typical = 1
+low = 1
+high = 2
+unit = "count"
+origin = "placeholder: engineering judgement, unverified (lane bostonfit, tuned on the Boston demo units)"
+placeholder = true
+note = "Span ends seen as vertical support columns (FR-FT-1) a sign bridge needs to be templated."
+
+[[rule]]
+id = "classify.skew_max"
+typical = 60.0
+low = 45.0
+high = 75.0
+unit = "deg"
+origin = "placeholder: engineering judgement, unverified (lane bostonfit, tuned on the Boston demo units)"
+placeholder = true
+note = "Largest skew of a sign bridge span to the road it is related to (FR-CF-4); 90 deg runs along it."
+
+[[rule]]
+id = "classify.deck_width"
+typical = 6.0
+low = 4.0
+high = 8.0
+unit = "m"
+origin = "placeholder: FR-EV-4 'wider than 6 m along the road below', unverified"
+placeholder = true
+note = "Width along the road of a span's top-level returns above which a span bin is deck or roof."
+
+[[rule]]
+id = "classify.deck_band"
+typical = 1.0
+low = 0.5
+high = 2.0
+unit = "m"
+origin = "placeholder: engineering judgement, unverified (lane bostonfit, tuned on the Boston demo units)"
+placeholder = true
+note = "Depth below the span top whose returns count toward the deck width."
+
+[[rule]]
+id = "classify.deck_share"
+typical = 25.0
+low = 10.0
+high = 50.0
+unit = "pct"
+origin = "placeholder: engineering judgement, unverified (lane bostonfit, tuned on the Boston demo units)"
+placeholder = true
+note = "Share of the span's 1 m bins over the envelope wider than classify.deck_width that makes it a deck (FR-EV-4)."
+
+[[rule]]
+id = "classify.leg_min"
+typical = 1.0
+low = 0.5
+high = 3.0
+unit = "m"
+origin = "placeholder: engineering judgement, unverified (lane bostonfit, tuned on the Boston demo units)"
+placeholder = true
+note = "Shortest support leg, footing top to span bottom, of a templated sign bridge."
