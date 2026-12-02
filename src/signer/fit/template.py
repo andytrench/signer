@@ -15,7 +15,7 @@ import numpy as np
 from signer.classify import Assessment, lower_chord, lower_chord_bottom
 from signer.conflate import Candidate, road_ref
 from signer.fit.params import value
-from signer.fit.section import Section
+from signer.fit.section import Section, span_skew
 from signer.model import parts as P
 from signer.model.provenance import Provenance, Source
 from signer.model.schema import TEMPLATE_OF, Attachment, Footing, Panel, Placement, Span, Structure, Support
@@ -62,7 +62,7 @@ def fit_bridge(points, cand: Candidate, asm: Assessment, evidence, roads, book, 
 
     ref = road_ref(roads, float(ox), float(oy))
     rh = ref.heading if ref is not None else None
-    skew = 0.0 if rh is None else (sec.heading + math.pi / 2 - rh + math.pi / 2) % math.pi - math.pi / 2
+    skew = 0.0 if rh is None else span_skew(sec.heading, rh)
     pl = Placement(float(ox), float(oy), sec.heading, [ref.road_id] if ref else [], rh, float(skew),
                    ref.station if ref else None, ref.offset if ref else None, _measured(len(sec.idx)))
     st = Structure(sid, asm.family, pl, cluster_ids=list(cand.cluster_ids), family_confidence=asm.confidence,
@@ -195,10 +195,19 @@ def leg_vs(su: Support) -> list[float]:
     return [0.0] if su.legs == 1 else [-su.leg_spacing / 2, su.leg_spacing / 2]
 
 
+def footing_dv(su: Support, side: float) -> float:
+    """FR-SV-7: the pedestals of a two-leg frame meet at most between the legs, never overlap."""
+    return side if su.legs == 1 else min(side, abs(su.leg_spacing))
+
+
 def _fit_footings(st: Structure, seen: list[float | None], evidence, book, kw) -> None:
-    """One pedestal per leg; its top from footing-level returns where seen, else footing.height."""
+    """One pedestal per leg; its top from footing-level returns where seen, else footing.height.
+    The top is shared by the legs of a support, so it stands above the highest leg ground
+    (FR-SV-3), and seen base returns more than footing.height's range above the lowest are
+    not a pedestal (FR-SG-6, flag FR-SG-6:base_not_a_footing)."""
     fam, era = kw["family"], kw["era"]
     h_rule, h_prov = _rule(book, "footing.height", fam, era)
+    h_hi = book.get("footing.height", **kw).high
     margin = book.value("footing.margin", **kw)
     st.footings = []
     for su, base in zip(st.supports, seen):
@@ -206,19 +215,22 @@ def _fit_footings(st: Structure, seen: list[float | None], evidence, book, kw) -
         for v in leg_vs(su):
             x, y = st.placement.to_unit(su.u, v)
             grounds.append(surface_z(evidence, float(x), float(y)))
-        g = min(grounds)
-        if base is not None and base - g >= 0.05:
+        lo, hi = min(grounds), max(grounds)
+        if base is not None and base - hi >= 0.05 and base - lo <= h_hi:
             su.base_z = float(base)
             fprov = _measured(1, rule_ids=["footing.margin"])
         else:
-            su.base_z = g + h_rule
+            su.base_z = hi + h_rule
+            flags = list(h_prov.flags) + (["FR-SG-6:base_not_a_footing"] if base is not None and base - lo > h_hi
+                                          else [])
             fprov = Provenance(Source.RULE, h_prov.confidence, rule_ids=["footing.height", "footing.margin"],
-                               flags=list(h_prov.flags))
+                               flags=sorted(flags))
         for k, (v, gz) in enumerate(zip(leg_vs(su), grounds)):
             side = su.size + 2 * margin
-            st.footings.append(Footing(stable_id("ft", st.id, su.id, k), su.id, su.u, v, side, side, su.base_z,
-                                       gz, Provenance(fprov.source, fprov.confidence, fprov.point_count,
-                                                      rule_ids=list(fprov.rule_ids), flags=list(fprov.flags))))
+            st.footings.append(Footing(stable_id("ft", st.id, su.id, k), su.id, su.u, v, side, footing_dv(su, side),
+                                       su.base_z, gz, Provenance(fprov.source, fprov.confidence, fprov.point_count,
+                                                                 rule_ids=list(fprov.rule_ids),
+                                                                 flags=list(fprov.flags))))
 
 
 def _support_mask(st: Structure, U, V, Z) -> np.ndarray:

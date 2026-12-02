@@ -6,8 +6,11 @@ both ends is a sign bridge (one end may be placed by rule, flagged
 `FR-CL-1:support_by_rule`, when the span covers `classify.rule_support_share`
 and the other end was seen): `OH-TRUSS` when its top band shows two chord lines
 and lower-chord returns at least `classify.box_depth_min` below the top,
-`OH-TUBE` when it is one member no wider than `classify.tube_max`. Everything
-else over the envelope is `UNK-OH`, everything beside it `UNK-RS`, each with a
+`OH-TUBE` when it is one member no wider than `classify.tube_max`. Such a span
+is still no sign bridge, and is `UNK-OH` flagged `FR-CL-1:rejected:<reason>`,
+when it fails `not_a_sign_bridge` (viaduct and deck edges, roofs, walls), or
+after the fit when its template would not clear the road (`signer.fit.checks`).
+Everything else over the envelope is `UNK-OH`, everything beside it `UNK-RS`, each with a
 second-family guess where the shape suggests one (D-001: only OH-TRUSS and
 OH-TUBE are templated). Hints only adjust confidence, with one exception
 (D-018): a truss body matched to a toll hint (`highway=toll_gantry`, or a
@@ -18,13 +21,14 @@ bridges and stays `OH-TRUSS`.
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass, field
 
 import numpy as np
 
-from signer.conflate import Candidate
+from signer.conflate import Candidate, road_ref
 from signer.fit.params import value
-from signer.fit.section import Section, measure, node_estimate
+from signer.fit.section import Section, deck_share, measure, node_estimate, span_skew
 
 BRIDGE_HINTS = ("gantry", "toll_gantry")
 LEVEL_BIN = 0.1  # m, z bins of the lower-chord level search
@@ -77,6 +81,10 @@ def classify(points, cand: Candidate, evidence, roads, book) -> Assessment:
 
     if sec.crossing >= share and (seen == 2 or flags) and sec.top_z is not None:
         fam, lower = _bridge_family(sec, book)
+        reasons = not_a_sign_bridge(sec, roads, book) if fam is not None else []
+        if reasons:
+            return Assessment("UNK-OH", 0.4, fam, True, True, sec, None,
+                              flags + [f"FR-CL-1:rejected:{r}" for r in reasons] + ["FR-CL-3:unknown"])
         if fam is not None:
             conf = 0.5 + 0.1 * columns + 0.1 * (seen == 2) + 0.1 * full + 0.1 * hinted
             conf = round(min(conf, 0.95), 3)
@@ -96,6 +104,26 @@ def classify(points, cand: Candidate, evidence, roads, book) -> Assessment:
     if hinted and second:
         conf = 0.5
     return Assessment("UNK-OH", conf, second, conf < review_at, True, sec, None, flags + ["FR-CL-3:unknown"])
+
+
+def not_a_sign_bridge(sec: Section, roads, book) -> list[str]:
+    """Why a span with supports at both ends is still no sign bridge: no end seen as a
+    support column (FR-FT-1), no member level running along most of the span (FR-FT-2),
+    a span along its road rather than across it (FR-CF-4), or a deck or roof sheet at the
+    top (FR-EV-4)."""
+    out = []
+    if sum(s.source == "column" for s in sec.supports) < value(book, "classify.min_columns"):
+        out.append("no_column")
+    if sec.top_cov < value(book, "fit.top_coverage") / 100.0:
+        out.append("no_continuous_top")
+    us = [s.u for s in sec.supports]
+    ox, oy = sec.to_xy((min(us) + max(us)) / 2, sec.vc)
+    ref = road_ref(roads, float(ox), float(oy))
+    if ref is not None and abs(math.degrees(span_skew(sec.heading, ref.heading))) > value(book, "classify.skew_max"):
+        out.append("along_road")
+    if deck_share(sec, book) >= value(book, "classify.deck_share") / 100.0:
+        out.append("deck")
+    return out
 
 
 def _bridge_family(sec: Section, book) -> tuple[str | None, np.ndarray | None]:

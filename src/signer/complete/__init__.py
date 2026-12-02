@@ -152,6 +152,8 @@ def _span_checks(st: Structure, seen: np.ndarray, margin: float, evidence) -> No
         limit = f
         _add(sp.prov, "FR-SG-10:floor")
     if limit > bottom:
+        from signer.fit.template import footing_dv
+
         depth = sp.top_z - limit
         n = sp.n_panels
         try:
@@ -165,6 +167,7 @@ def _span_checks(st: Structure, seen: np.ndarray, margin: float, evidence) -> No
             su = next(s for s in st.supports if s.id == ft.support_id)
             ft.u = su.u
             ft.v = ft.v if su.legs == 1 else (abs(su.leg_spacing) / 2) * (1 if ft.v > 0 else -1)
+            ft.dv = footing_dv(su, ft.du)
 
 
 def overlaps(st: Structure, tol: float = 1e-6) -> list[tuple[str, str, float]]:
