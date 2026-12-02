@@ -24,6 +24,7 @@ from signer.solids.floor import (
     HANG_FADE,
     HANG_MAX,
     MIN_THICKNESS,
+    RAISED,
     THIN,
     THIN_AT_FLOOR,
     cell_floor,
@@ -169,8 +170,10 @@ def build_objects(st: Structure, idx: np.ndarray, xyz: np.ndarray, holdout: np.n
             if not math.isfinite(floor):
                 floor = bm - book.value(HANG_MAX) - book.value(HANG_FADE)
                 flags.append(NO_FLOOR)
-            ext, bottom, hflags = hang(bm, top, floor, book)
+            ext, bottom, top, hflags = hang(bm, top, floor, book)
             flags += hflags
+            if top > hi:  # FR-WF-7: a top raised for thickness never enters a part above
+                top, cut = hi, True
             if bottom < lo:  # FR-WF-7: the hang never enters a part below
                 bottom, cut = lo, True
                 ext = min(ext, max(0.0, bm - bottom))
@@ -185,7 +188,7 @@ def build_objects(st: Structure, idx: np.ndarray, xyz: np.ndarray, holdout: np.n
                 flags.append(CUT)
             if ext > 0:
                 flags += hang_ids
-            if THIN in flags or THIN_AT_FLOOR in flags:
+            if THIN in flags or THIN_AT_FLOOR in flags or RAISED in flags:
                 flags += thin_ids
             cells.append(WaterfallCell(i, j, round(top, 6), round(bm, 6), round(ext, 6), round(bottom, 6),
                                        round(floor, 6), over, int(m.sum()), _unique(flags)))
@@ -196,7 +199,7 @@ def build_objects(st: Structure, idx: np.ndarray, xyz: np.ndarray, holdout: np.n
     stats.attached = sum(ATTACHED in c.flags for c in cells)
     stats.cut = sum(CUT in c.flags for c in cells)
     stats.below_floor = sum(BELOW_FLOOR in c.flags for c in cells)
-    stats.thin = sum(THIN in c.flags or THIN_AT_FLOOR in c.flags for c in cells)
+    stats.thin = sum(THIN in c.flags or THIN_AT_FLOOR in c.flags or RAISED in c.flags for c in cells)
     stats.no_training = sum(NO_TRAINING in c.flags for c in cells)
     return objs, stats
 

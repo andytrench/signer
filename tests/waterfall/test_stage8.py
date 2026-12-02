@@ -182,8 +182,8 @@ def test_fr_wf_5_unk_oh_unknown_object_top(result, scene):
 def test_fr_wf_4_fr_sg_8_unk_oh_cells_follow_hang(result, book):
     _, objs = objects(result, "syn_unk_oh")
     for c in (c for o in objs for c in o.cells):
-        ext, bottom, _flags = hang(c.bottom_measured, c.top, c.floor, book)
-        assert (c.extension, c.bottom) == pytest.approx((ext, bottom), abs=1e-6)
+        ext, bottom, top, _flags = hang(c.bottom_measured, c.top, c.floor, book)
+        assert (c.extension, c.bottom, c.top) == pytest.approx((ext, bottom, top), abs=1e-6)
         assert c.over_envelope and c.bottom >= c.floor - 1e-6
         assert c.extension > 0 and "waterfall.hang_max" in c.flags and "waterfall.hang_fade" in c.flags
 
