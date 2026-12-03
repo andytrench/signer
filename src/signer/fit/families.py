@@ -245,6 +245,9 @@ def _fit_arm(points, cand, asm, evidence, roads, book, era, sid, fam, col, arm, 
         top = (arm.top_z * arm.points + other.top_z * other.points) / (arm.points + other.points)
         fl += _range_flag(book, "arm.length", other.length, fam, era)
     fl += _range_flag(book, "arm.height", top - ground, fam, era)
+    rise = max(arm.rise, other.rise if other is not None else 0.0)
+    if rise >= 0.1:  # the template is level through the arm's mid-height (FR-FT-2)
+        fl.append(f"FR-FT-2:arm_rise={rise:.2f}")
     pts_arm = arm.points + (other.points if other is not None else 0)
     st.spans = [Span(stable_id("sn", sid, "arm", 0), "arm", u_start, arm.length, float(top), depth, depth, 1, 0.0,
                      0.0, node, _measured(pts_arm, fl, ["arm.diameter", "arm.node_margin"]))]
@@ -255,7 +258,7 @@ def _fit_arm(points, cand, asm, evidence, roads, book, era, sid, fam, col, arm, 
     idx = cand.index
     x, y, z = points.x[idx], points.y[idx], points.z[idx]
     if fam == "POLE-ARM":
-        st.attachments = _heads(st, x, y, z, book, kw)
+        st.attachments = _heads(st, {1: arm, -1: other}, x, y, z, book, kw)
         bare = not st.attachments and not any(h.kind in HINTS[fam] for h in cand.hints)
         if bare and max(arm.length, other.length if other is not None else 0.0) < value(book, "arm.bare_min"):
             raise Rejected(fam, ["no_heads"])  # a short bare arm is as likely a light's (D-031)
@@ -265,15 +268,21 @@ def _fit_arm(points, cand, asm, evidence, roads, book, era, sid, fam, col, arm, 
     return st
 
 
-def _heads(st: Structure, x, y, z, book, kw) -> list[Attachment]:
-    """Signal or camera heads hanging under the arm (FR-FT-5): their u from the returns,
-    hung from the arm bottom; height from the returns when they show more than the rule's
-    low end, else head.height."""
+def _heads(st: Structure, arms: dict, x, y, z, book, kw) -> list[Attachment]:
+    """Signal or camera heads hanging under the arm (FR-FT-5): returns below the measured arm line
+    (a rising arm's own returns are not heads), grouped along the arm; each hung from the template
+    arm's bottom, its u from the returns, its height from the returns when they show more than the
+    rule's low end, else head.height."""
     sp = st.spans[0]
     u, v = st.placement.to_local(x, y)
     bottom = sp.top_z - sp.depth
+    line = np.full(len(u), np.inf)
+    for sgn, a in arms.items():
+        if a is not None:
+            s = (u * sgn) > 0
+            line[s] = a.line(u[s] * sgn)
     lat = value(book, "arm.lateral")
-    m = ((np.abs(v) <= lat) & (z < bottom - 0.05) & (z >= bottom - value(book, "head.drop_max"))
+    m = ((np.abs(v) <= lat) & (z < line - sp.depth - 0.05) & (z >= bottom - value(book, "head.drop_max"))
          & (np.abs(u) > sp.node / 2 + 0.1) & (u >= sp.u_start) & (u <= sp.u_end))
     groups = UP.runs_along(u[m], z[m], v[m], value(book, "head.gap"), int(value(book, "head.min_points")))
     w = book.value("head.width", **kw)

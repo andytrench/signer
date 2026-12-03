@@ -51,6 +51,11 @@ class Arm:
     rise: float  # m, change of the arm top over its length
     coverage: float  # share of U_BIN bins with returns
     points: int
+    z0: float = 0.0  # the arm top's line: z0 + slope * u, u from the column axis
+    slope: float = 0.0
+
+    def line(self, u) -> np.ndarray:
+        return self.z0 + self.slope * np.asarray(u, float)
 
 
 def columns(x, y, z, has, book) -> list[Column]:
@@ -155,24 +160,23 @@ def find_arm(x, y, z, has, col: Column, book, exclude: float | None = None) -> A
     length = float(u[on].max())
     zt = _level(u[on], pz[on])
     band = on & (pz >= zt - value(book, "arm.band")) & (pz <= zt + 0.1)
-    rise = _rise(u[on], pz[on], zt, length)
-    top = float(np.percentile(pz[band], 90)) if band.any() else zt
-    return Arm(a, length, top, rise, occ / max(spanned, 1), int(on.sum()))
+    z0, slope = _top_line(u[on], pz[on], zt)
+    # a level template through the middle of a rising arm's top line (Span has no rise, D-031)
+    top = z0 + slope * length / 2 if slope else (float(np.percentile(pz[band], 90)) if band.any() else zt)
+    return Arm(a, length, top, abs(slope) * length, occ / max(spanned, 1), int(on.sum()), z0, slope)
 
 
-def _rise(u: np.ndarray, z: np.ndarray, level: float, length: float) -> float:
-    """Change of the arm's top over its length: a line through the highest return per U_BIN bin
-    between RISE_BELOW under the arm level and just above it (panel tops above it are not the arm)."""
+def _top_line(u: np.ndarray, z: np.ndarray, level: float) -> tuple[float, float]:
+    """The arm top as a line z0 + slope * u through the highest return per U_BIN bin between
+    RISE_BELOW under the arm level and just above it (panel tops above it are not the arm)."""
     m = (z <= level + 0.15) & (z >= level - RISE_BELOW)
-    if m.sum() < 3:
-        return 0.0
     ub = np.floor(u[m] / U_BIN).astype(np.int64)
     keys = np.unique(ub)
     if len(keys) < 3:
-        return 0.0
+        return level, 0.0
     top = np.array([z[m][ub == k].max() for k in keys])
-    k = np.polyfit((keys + 0.5) * U_BIN, top, 1)[0]
-    return float(abs(k) * length)
+    slope, z0 = np.polyfit((keys + 0.5) * U_BIN, top, 1)
+    return float(z0), float(slope)
 
 
 def _level(u: np.ndarray, z: np.ndarray) -> float:
