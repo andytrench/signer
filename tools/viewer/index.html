@@ -293,7 +293,7 @@ window.signerViewer = {
   lodGroups: () => lodGroups,
   status: () => document.getElementById("status").textContent,
   look(az = 45, el = 30, scale = 1.0, name = null) {
-    const target = name ? root.getObjectByName(name) || root : root;
+    const target = name ? root.getObjectByName(THREE.PropertyBinding.sanitizeNodeName(name)) || root : root;
     const box = new THREE.Box3().setFromObject(target);
     const c = box.getCenter(new THREE.Vector3());
     const r = Math.max(box.getSize(new THREE.Vector3()).length() / 2, 1) * scale;
