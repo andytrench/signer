@@ -74,7 +74,7 @@ def doc_blob(h, glb):
 
 
 def _scene_nodes(doc, scene):
-    out, todo = [], list(doc["scenes"][scene]["nodes"])
+    out, todo = [], list(doc["scenes"][scene].get("nodes", []))
     while todo:
         i = todo.pop(0)
         out.append(i)
@@ -384,3 +384,22 @@ def test_fr_as_8_large_meshes_keep_16_bit_indices(h, rt_model):
     got = np.concatenate(got)
     want = to_gltf(v[f])
     assert got.shape == want.shape and np.abs(got - want).max() <= node["scale"][0]
+
+
+def test_fr_as_8_no_empty_arrays_without_instances(h, rt_model):
+    """A unit with no repeated parts has an empty GPU-instances scene: it carries no `nodes` (glTF: no empty arrays)."""
+    unk = [m for m in generate(rt_model, profile="realtime") if m.family == "UNK-OH"]
+    doc, _ = h.read_glb(realtime_glb_bytes(rt_model, unk))
+
+    def walk(x, path=""):
+        if isinstance(x, dict):
+            for k, v in x.items():
+                if k != "extras":
+                    walk(v, f"{path}/{k}")
+        elif isinstance(x, list):
+            assert x, path
+            for i, v in enumerate(x):
+                walk(v, f"{path}/{i}")
+
+    walk(doc)
+    assert "nodes" not in doc["scenes"][1] and doc["scenes"][1]["name"] == SCENE_NAMES[1]

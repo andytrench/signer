@@ -602,8 +602,8 @@ def realtime_document(model: SignerModel, level0: list[Mesh], levels: Mapping[in
             },
         },
         "scene": 0,
-        "scenes": [{"name": SCENE_NAMES[0], "nodes": roots0}, {"name": SCENE_NAMES[1], "nodes": roots_gpu},
-                   {"name": SCENE_NAMES[2], "nodes": roots_col}],
+        "scenes": [{"name": name, **({"nodes": roots} if roots else {})}  # glTF forbids empty arrays
+                   for name, roots in zip(SCENE_NAMES, (roots0, roots_gpu, roots_col), strict=True)],
         "nodes": w.nodes,
     }
     used_ext = ["MSFT_lod"] if any("extensions" in n and "MSFT_lod" in n["extensions"] for n in w.nodes) else []

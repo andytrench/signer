@@ -204,7 +204,7 @@ async function showScene(choice) {
   if (root) scene.remove(root);
   root = new THREE.Group();
   const json = gltfData.parser.json;
-  const rootsOf = (k) => (json.scenes[k] || { nodes: [] }).nodes;
+  const rootsOf = (k) => (json.scenes[k] || {}).nodes || [];
   let ids = rootsOf(choice);
   if (json.asset.extras && json.asset.extras.realtime && choice === 1) {
     ids = rootsOf(0).filter((i) => !json.nodes[i].name.endsWith(":instances")).concat(rootsOf(1));
