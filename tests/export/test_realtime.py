@@ -108,6 +108,8 @@ def _tris(doc, node) -> int:
 
 def test_fr_ex_3_realtime_layout(doc_blob):
     doc, _ = doc_blob
+    owners = [i for k in range(len(doc["scenes"])) for i in _scene_nodes(doc, k)]
+    assert len(owners) == len(set(owners))  # scenes share no nodes: readers give a node one parent
     assert doc["asset"]["version"] == "2.0"
     assert doc["scene"] == 0
     assert [s["name"] for s in doc["scenes"]] == list(SCENE_NAMES)
@@ -246,6 +248,8 @@ def test_fr_as_1_msft_lod_levels(doc_blob, rt_model):
     doc, _ = doc_blob
     roots = [i for i in doc["scenes"][0]["nodes"] if "instances" not in doc["nodes"][i]["extras"]]
     assert sorted(doc["nodes"][i]["name"] for i in roots) == sorted(st.id for st in rt_model.structures)
+    plain = {doc["nodes"][i]["name"] for i in doc["scenes"][0]["nodes"] if doc["nodes"][i]["name"].endswith(":instances")}
+    assert {doc["nodes"][i]["name"] for i in doc["scenes"][1]["nodes"]} == {n + ":gpu" for n in plain} != set()
     for i in doc["scenes"][0]["nodes"] + doc["scenes"][1]["nodes"]:
         node = doc["nodes"][i]
         if node["extras"].get("instances") in ("plain", "gpu"):  # repeated parts: empty at coarser levels

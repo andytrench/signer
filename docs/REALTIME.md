@@ -25,11 +25,13 @@ detail, instancing) and `signer.solids` (levels 1 and 2).
 | Index | Name | Content |
 |---|---|---|
 | 0 (default) | `realtime` | One root per structure with its level 0 parts; a structure with repeated parts also has a root `<id>:instances` whose plain nodes reuse shared prototype meshes |
-| 1 | `realtime_gpu_instancing` | The same, with `<id>:instances:gpu`: one `EXT_mesh_gpu_instancing` node per prototype |
+| 1 | `realtime_gpu_instances` | Only the `<id>:instances:gpu` roots: one `EXT_mesh_gpu_instancing` node per prototype, replacing the `<id>:instances` roots of scene 0 |
 | 2 | `collision` | One node per structure with its convex collision boxes |
 
-Scene 0 draws correctly in any glTF 2.0 reader. Scene 1 is for renderers that
-implement `EXT_mesh_gpu_instancing` (three.js, Babylon.js, Cesium, glTFast).
+Scene 0 draws correctly in any glTF 2.0 reader. A renderer that implements
+`EXT_mesh_gpu_instancing` (three.js, Babylon.js, Cesium, glTFast) can draw
+scene 0 without its `<id>:instances` roots and add scene 1. Scenes share no
+nodes, since glTF readers give each node one parent.
 
 ## Levels of detail (FR-AS-1, AC-P3)
 
@@ -86,7 +88,8 @@ shared by every slot that names them. Normal maps come with tangents.
 Parts that are the same body moved by a translation (posts, node blocks,
 chords, verticals, struts, like-facing diagonals, equal panels and heads)
 share one mesh named `prototype:<hash>`. In scene 0 each instance is a node
-with its own translation and full extras; in scene 1 each prototype is drawn
+under `<structure id>:instances` with its own translation and full extras; in
+scene 1 each prototype is drawn
 by one node with `EXT_mesh_gpu_instancing` attributes `TRANSLATION`, `SCALE`
 and `_UV1_ST`, and `extras.instances` lists each instance's mesh id, element
 id, source and confidence in attribute order.

@@ -1,5 +1,6 @@
 <!doctype html>
-<!-- Signer unit viewer (FR-RH-1). Open meshes.glb with the file picker or ?glb=<url>. No build step. -->
+<!-- Signer unit viewer (FR-RH-1). Open meshes.glb or meshes_realtime.glb with the file picker or ?glb=<url>
+     (&lod=0..3, &scene=0..2). No build step. -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -31,6 +32,13 @@
   <h2>Display</h2>
   <label><input type="checkbox" id="prov"> Provenance colours</label>
   <label><input type="checkbox" id="hidewf"> Hide waterfall</label>
+  <label><input type="checkbox" id="shadows" checked> Shadows</label>
+  <div id="rtbox" style="display:none">
+    <h2>Real-time (meshes_realtime.glb)</h2>
+    <label>Scene <select id="scene"></select></label>
+    <label>Level of detail <select id="lod"><option value="0">0 full</option><option value="1">1 slabs, 1 m</option>
+      <option value="2">2 boxes, 2 m</option><option value="3">3 envelope</option></select></label>
+  </div>
   <h2>Families</h2>
   <div id="families"></div>
   <h2>Frame (asset.extras.frame)</h2>
@@ -42,6 +50,7 @@
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 
 // Same colours as signer.assets.materials.PROVENANCE_COLORS.
 const PROVENANCE = { measured: [0.15, 0.65, 0.25], inventory: [0.2, 0.4, 0.85], vector: [0.85, 0.75, 0.15],
@@ -50,13 +59,27 @@ const PROVENANCE = { measured: [0.15, 0.65, 0.25], inventory: [0.2, 0.4, 0.85], 
 const view = document.getElementById("view");
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setPixelRatio(window.devicePixelRatio);
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 0.85;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 view.appendChild(renderer.domElement);
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x1d2024);
-scene.add(new THREE.HemisphereLight(0xffffff, 0x445566, 1.2));
-const sun = new THREE.DirectionalLight(0xffffff, 1.5);
+// Image-based light so metallic PBR slots (FR-AS-5) have something to reflect.
+const pmrem = new THREE.PMREMGenerator(renderer);
+scene.environment = pmrem.fromScene(new RoomEnvironment(renderer), 0.04).texture;
+scene.add(new THREE.HemisphereLight(0xffffff, 0x445566, 0.4));
+const sun = new THREE.DirectionalLight(0xfff4e0, 1.8);
 sun.position.set(1, 2, 1.5);
-scene.add(sun);
+sun.castShadow = true;
+sun.shadow.mapSize.set(4096, 4096);
+sun.shadow.bias = -0.0005;
+scene.add(sun, sun.target);
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2),
+                              new THREE.MeshStandardMaterial({ color: 0x3a3d40, roughness: 0.95 }));
+ground.receiveShadow = true;
+scene.add(ground);
 const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 20000);
 const controls = new OrbitControls(camera, renderer.domElement);
 
@@ -64,6 +87,8 @@ const provMats = Object.fromEntries(Object.entries(PROVENANCE).map(
   ([k, c]) => [k, new THREE.MeshStandardMaterial({ color: new THREE.Color(...c), metalness: 0, roughness: 1 })]));
 let root = null;
 let parts = [];
+let gltfData = null;
+let lodGroups = [];  // per scene-0 root: [level 0 object, level 1, 2, 3] (MSFT_lod)
 const hiddenFamilies = new Set();
 const selected = new THREE.MeshBasicMaterial({ color: 0xffff00 });
 let picked = null;
@@ -76,8 +101,14 @@ function resize() {
 window.addEventListener("resize", resize);
 resize();
 
-function extrasOf(obj) {
-  for (let o = obj; o; o = o.parent) if (o.userData && o.userData.element_id) return o.userData;
+function extrasOf(obj, instanceId) {
+  for (let o = obj; o; o = o.parent) {
+    const ud = o.userData;
+    if (ud && ud.element_id) {
+      if (instanceId !== undefined && ud.instances) return { ...ud, ...ud.instances[instanceId], instances: undefined };
+      return ud;
+    }
+  }
   return {};
 }
 
@@ -109,6 +140,16 @@ function buildFamilies() {
 
 function frameCamera() {
   const box = new THREE.Box3().setFromObject(root);
+  const size = box.getSize(new THREE.Vector3());
+  const ctr = box.getCenter(new THREE.Vector3());
+  const span = Math.max(size.x, size.z, 1) * 1.5;
+  ground.scale.set(span, 1, span);
+  ground.position.set(ctr.x, box.min.y - 0.02, ctr.z);
+  const sh = sun.shadow.camera;
+  sh.left = sh.bottom = -span / 2; sh.right = sh.top = span / 2; sh.near = 0.1; sh.far = span * 4;
+  sh.updateProjectionMatrix();
+  sun.target.position.copy(ctr);
+  sun.position.copy(ctr).add(new THREE.Vector3(0.45, 1, 0.35).multiplyScalar(span));
   const c = box.getCenter(new THREE.Vector3());
   const r = Math.max(box.getSize(new THREE.Vector3()).length() / 2, 1);
   controls.target.copy(c);
@@ -119,19 +160,93 @@ function frameCamera() {
   controls.update();
 }
 
-function load(buffer, name) {
-  new GLTFLoader().parse(buffer, "", (gltf) => {
-    if (root) scene.remove(root);
-    root = gltf.scene;
-    scene.add(root);
-    parts = [];
-    root.traverse((o) => { if (o.isMesh) { o.userData.signerMaterial = o.material; parts.push(o); } });
-    const asset = gltf.parser.json.asset || {};
+function collectParts() {
+  parts = [];
+  root.traverse((o) => {
+    if (o.isMesh) {
+      if (!o.userData.signerMaterial) o.userData.signerMaterial = o.material;
+      o.castShadow = o.receiveShadow = document.getElementById("shadows").checked;
+      parts.push(o);
+    }
+  });
+}
+
+// MSFT_lod: three.js draws level 0; load each root's coarser levels and show the chosen one.
+async function buildLods(gltf) {
+  lodGroups = [];
+  const json = gltf.parser.json;
+  for (const obj of [...root.children]) {
+    const node = json.nodes[obj.userData.signerNode] || {};
+    const ids = ((node.extensions || {}).MSFT_lod || {}).ids || [];
+    const levels = [obj];
+    for (const id of ids) {
+      const lod = new THREE.Group();  // a wrapper, since applyDisplay sets visibility on meshes
+      lod.name = json.nodes[id].name;
+      lod.add((await gltf.parser.getDependency("node", id)).clone());
+      lod.visible = false;
+      root.add(lod);
+      levels.push(lod);
+    }
+    lodGroups.push(levels);
+  }
+}
+
+function applyLod() {
+  const lod = +document.getElementById("lod").value;
+  for (const levels of lodGroups) {
+    const shown = Math.min(lod, levels.length - 1);
+    levels.forEach((o, i) => { o.visible = i === shown; });
+  }
+}
+
+// Real-time files: choice 1 is scene 0 with its <id>:instances roots swapped for scene 1's GPU-instanced ones.
+async function showScene(choice) {
+  if (root) scene.remove(root);
+  root = new THREE.Group();
+  const json = gltfData.parser.json;
+  const rootsOf = (k) => (json.scenes[k] || { nodes: [] }).nodes;
+  let ids = rootsOf(choice);
+  if (json.asset.extras && json.asset.extras.realtime && choice === 1) {
+    ids = rootsOf(0).filter((i) => !json.nodes[i].name.endsWith(":instances")).concat(rootsOf(1));
+  }
+  for (const i of ids) {
+    const obj = (await gltfData.parser.getDependency("node", i)).clone();
+    obj.userData.signerNode = i;
+    root.add(obj);
+  }
+  scene.add(root);
+  await buildLods(gltfData);
+  applyLod();
+  collectParts();
+  picked = null;
+  buildFamilies();
+  applyDisplay();
+}
+
+function load(buffer, name, first = true) {
+  new GLTFLoader().parse(buffer, "", async (gltf) => {
+    gltfData = gltf;
+    const json = gltf.parser.json;
+    const asset = json.asset || {};
+    const realtime = !!((asset.extras || {}).realtime);
+    document.getElementById("rtbox").style.display = realtime ? "" : "none";
+    const sel = document.getElementById("scene");
+    sel.textContent = "";
+    (json.scenes || []).forEach((sc, i) => {
+      const o = document.createElement("option");
+      o.value = i;
+      o.textContent = realtime && i === 1 ? "realtime with GPU instancing" : sc.name || "scene " + i;
+      sel.appendChild(o);
+    });
+    const params = new URLSearchParams(location.search);
+    if (first && params.get("scene")) sel.value = params.get("scene");
+    if (first && params.get("lod")) document.getElementById("lod").value = params.get("lod");
+    await showScene(+sel.value || 0);
     document.getElementById("frame").textContent = JSON.stringify((asset.extras || {}).frame || null, null, 1);
-    document.getElementById("status").textContent = `${name}: ${parts.length} meshes, ${asset.generator || ""}`;
-    picked = null;
-    buildFamilies();
-    applyDisplay();
+    const tris = parts.filter(visibleChain)
+      .reduce((n, m) => n + (m.geometry.index ? m.geometry.index.count / 3 : 0) * (m.count || 1), 0);
+    document.getElementById("status").textContent =
+      `${name}: ${parts.length} meshes, ${Math.round(tris)} triangles shown, ${asset.generator || ""}`;
     frameCamera();
   }, (err) => { document.getElementById("status").textContent = "Could not load: " + err; });
 }
@@ -142,6 +257,9 @@ document.getElementById("file").addEventListener("change", async (e) => {
 });
 document.getElementById("prov").addEventListener("change", applyDisplay);
 document.getElementById("hidewf").addEventListener("change", applyDisplay);
+document.getElementById("shadows").addEventListener("change", () => { collectParts(); });
+document.getElementById("scene").addEventListener("change", (e) => showScene(+e.target.value));
+document.getElementById("lod").addEventListener("change", applyLod);
 
 const url = new URLSearchParams(location.search).get("glb");
 if (url) {
@@ -158,14 +276,47 @@ renderer.domElement.addEventListener("pointerup", (e) => {
   const rect = renderer.domElement.getBoundingClientRect();
   ray.setFromCamera(new THREE.Vector2(((e.clientX - rect.left) / rect.width) * 2 - 1,
                                       -((e.clientY - rect.top) / rect.height) * 2 + 1), camera);
-  const hit = ray.intersectObjects(parts.filter((m) => m.visible), false)[0];
+  const hit = ray.intersectObjects(parts.filter((m) => m.visible && visibleChain(m)), false)[0];
   picked = hit ? hit.object : null;
   let node = picked;
   while (node && !(node.userData && node.userData.element_id)) node = node.parent;
+  const ex = picked ? extrasOf(picked, hit.instanceId) : null;
   document.getElementById("picked").textContent =
-    node ? JSON.stringify({ name: node.name, ...node.userData, signerMaterial: undefined }, null, 1) : "Nothing.";
+    node ? JSON.stringify({ name: node.name, ...ex, signerMaterial: undefined }, null, 1) : "Nothing.";
   applyDisplay();
 });
+
+// For scripted renders: signerViewer.look(azimuthDeg, elevationDeg, distanceScale) then snapshot().
+window.signerViewer = {
+  renderer, scene, camera, controls,
+  ready: () => !!root && lodGroups.length > 0,
+  lodGroups: () => lodGroups,
+  status: () => document.getElementById("status").textContent,
+  look(az = 45, el = 30, scale = 1.0, name = null) {
+    const target = name ? root.getObjectByName(name) || root : root;
+    const box = new THREE.Box3().setFromObject(target);
+    const c = box.getCenter(new THREE.Vector3());
+    const r = Math.max(box.getSize(new THREE.Vector3()).length() / 2, 1) * scale;
+    const a = (az * Math.PI) / 180, e = (el * Math.PI) / 180;
+    controls.target.copy(c);
+    camera.position.set(c.x + r * Math.cos(e) * Math.sin(a), c.y + r * Math.sin(e), c.z + r * Math.cos(e) * Math.cos(a));
+    controls.update();
+  },
+  setLod(k) { document.getElementById("lod").value = String(k); applyLod(); },
+  async setScene(k) { document.getElementById("scene").value = String(k); await showScene(k); },
+  snapshot(w = 1280, h = 800) {
+    renderer.setSize(w, h, false);
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+    renderer.render(scene, camera);
+    return renderer.domElement.toDataURL("image/png");
+  },
+};
+
+function visibleChain(o) {
+  for (; o; o = o.parent) if (!o.visible) return false;
+  return true;
+}
 
 renderer.setAnimationLoop(() => { controls.update(); renderer.render(scene, camera); });
 </script>

@@ -7,10 +7,11 @@ Layout (docs/REALTIME.md):
   parts (FR-AS-7) has a second root, `<id>:instances`, whose plain nodes
   reuse one shared prototype mesh each, so every glTF reader draws them and
   engines import one mesh asset per prototype.
-- Scene 1 "realtime_gpu_instancing": the same structure roots, with
-  `<id>:instances:gpu` in place of `<id>:instances`: one
+- Scene 1 "realtime_gpu_instances": only the `<id>:instances:gpu` roots, one
   `EXT_mesh_gpu_instancing` node per prototype (TRANSLATION, SCALE and a
-  `_UV1_ST` lightmap rectangle per instance).
+  `_UV1_ST` lightmap rectangle per instance). A renderer with the extension
+  draws scene 0 without its `<id>:instances` roots, plus scene 1. Scenes
+  share no nodes (glTF readers give a node one parent).
 - Scene 2 "collision": one node per structure, `<structure id>:collision`,
   whose mesh (positions only, no material) holds its convex boxes: the level
   2 template boxes and one box per waterfall object. Its extras list each
@@ -55,7 +56,7 @@ QUANT_STEP = 2.0 ** -10  # finest position grid, metres
 QMAX = 32767
 LEVELS = (1, 2, 3)
 SCREEN_COVERAGE = [0.3, 0.1, 0.03, 0.0]  # MSFT_screencoverage for levels 0..3: nothing is ever culled
-SCENE_NAMES = ("realtime", "realtime_gpu_instancing", "collision")
+SCENE_NAMES = ("realtime", "realtime_gpu_instances", "collision")
 FRONT_DOT = 0.9
 
 ARRAY_BUFFER = 34962
@@ -537,10 +538,7 @@ def realtime_document(model: SignerModel, level0: list[Mesh], levels: Mapping[in
         if lod_ids:
             root["extensions"] = {"MSFT_lod": {"ids": lod_ids}}
             root["extras"]["MSFT_screencoverage"] = SCREEN_COVERAGE[:len(lod_ids) + 1]
-        r0 = w.node(root)
-        roots0.append(r0)
-
-        roots_gpu.append(r0)
+        roots0.append(w.node(root))
         if gpu_groups:
             # FR-AS-7: repeated parts sit in their own roots, plain nodes in scene 0 and one
             # EXT_mesh_gpu_instancing node per prototype in scene 1; their coarser levels are empty,

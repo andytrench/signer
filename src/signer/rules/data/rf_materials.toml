@@ -104,7 +104,7 @@ metallic = 0.3
 roughness = 0.6
 placeholder = true
 note = "Waterfall detail: material unknown; composite until evidence says otherwise. Real-time: weathered neutral grey, no normal map (no tangents on the largest meshes)."
-realtime = { base_color = [0.3, 0.3, 0.29], metallic = 0.0, roughness = 0.7, base_color_texture = "mottle", normal_texture = "", normal_scale = 1.0, orm_texture = "paint_orm" }
+realtime = { base_color = [0.2, 0.2, 0.19], metallic = 0.0, roughness = 0.65, base_color_texture = "mottle", normal_texture = "", normal_scale = 1.0, orm_texture = "paint_orm" }
 
 # Real-time surfaces (FR-AS-5): a mesh whose part and material match a rule is
 # split into its front faces (the broad faces looking away from the structure's
