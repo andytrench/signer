@@ -55,6 +55,27 @@ def _shelves(sizes, order, side, pad) -> np.ndarray | None:
     return out
 
 
+def mesh_side(uv1: np.ndarray, corners: np.ndarray) -> float:
+    """Metres per uv1 unit of a mesh whose uv1 (M, 3, 2) is its own atlas of corner positions (M, 3, 3):
+    sqrt(surface area / uv1 area), exact when the charts are isometric to the surface."""
+    area3 = float(np.linalg.norm(np.cross(corners[:, 1] - corners[:, 0], corners[:, 2] - corners[:, 0]), axis=1).sum())
+    d1, d2 = uv1[:, 1] - uv1[:, 0], uv1[:, 2] - uv1[:, 0]
+    area2 = float(np.abs(d1[:, 0] * d2[:, 1] - d1[:, 1] * d2[:, 0]).sum())
+    if area2 <= 1e-12:
+        return max(math.sqrt(area3), 1e-3)
+    return max(math.sqrt(area3 / area2), 1e-3)
+
+
+def structure_atlas(sides: list[float]) -> list[tuple[float, float, float]]:
+    """FR-AS-4 set 1 per structure: place each mesh's own [0, 1] atlas, `sides[k]` metres on a side, in one
+    non-overlapping structure atlas. Returns (scale, offset u, offset v) per mesh: uv = uv1 * scale + offset."""
+    if not sides:
+        return []
+    size = np.array([[s, s] for s in sides], float)
+    offsets, side = pack(size)
+    return [(float(s / side), float(o[0] / side), float(o[1] / side)) for s, o in zip(sides, offsets, strict=True)]
+
+
 def atlas(uv0: np.ndarray, chart: np.ndarray) -> np.ndarray:
     """uv1 (M, 3, 2) for faces whose uv0 (M, 3, 2) is in metres, grouped by chart id (M,)."""
     chart = np.asarray(chart)

@@ -47,7 +47,9 @@ def test_fr_as_1_lod3_envelope_contains_lod0(truth):
         assert signed_volume(m.vertices, m.faces) >= sum(signed_volume(p.vertices, p.faces) for p in parts)
 
 
-def test_fr_as_1_other_lods_not_yet(truth):
+def test_fr_as_1_levels_1_and_2_exist(truth):
     for lod in (1, 2):
-        with pytest.raises(NotImplementedError, match="milestone 3"):
-            generate(truth, lod=lod)
+        for m in generate(truth, lod=lod):
+            check_mesh(m)
+    with pytest.raises(ValueError):
+        generate(truth, lod=4)

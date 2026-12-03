@@ -1,6 +1,14 @@
 # Material slots and their RF classes (FR-AS-5, FR-AS-6).
 # Electrical parameters are placeholders: nobody has checked them against a
 # measurement or a published table. A ray tracer should choose its own.
+#
+# base_color, metallic and roughness are the analytic profile's flat colours
+# (meshes.glb). `realtime` is the real-time profile's metallic-roughness PBR
+# (meshes_realtime.glb, D-031): linear base colour factor, metallic and
+# roughness factors, and the names of shared tileable textures from
+# signer.assets.textures (procedural, generated from fixed seeds; tiles are
+# 1 m, read through TEXCOORD_0 in metres). An empty texture name means
+# factor only.
 
 [[material]]
 slot = "galvanized_steel"
@@ -9,6 +17,7 @@ base_color = [0.62, 0.64, 0.66]
 metallic = 1.0
 roughness = 0.45
 placeholder = true
+realtime = { base_color = [0.56, 0.57, 0.58], metallic = 1.0, roughness = 0.5, base_color_texture = "spangle", normal_texture = "micro", normal_scale = 0.35, orm_texture = "spangle_orm" }
 
 [[material]]
 slot = "painted_steel"
@@ -17,6 +26,8 @@ base_color = [0.35, 0.37, 0.36]
 metallic = 0.8
 roughness = 0.55
 placeholder = true
+note = "Real-time: paint is a dielectric coat over steel, so metallic 0 in PBR; the RF class follows the steel."
+realtime = { base_color = [0.11, 0.12, 0.12], metallic = 0.0, roughness = 0.55, base_color_texture = "mottle", normal_texture = "micro", normal_scale = 0.25, orm_texture = "paint_orm" }
 
 [[material]]
 slot = "aluminum_sign_face"
@@ -25,6 +36,28 @@ base_color = [0.05, 0.36, 0.16]
 metallic = 0.6
 roughness = 0.35
 placeholder = true
+note = "Analytic sign panel. The real-time profile splits it into retroreflective_sheeting (front) and aluminum_panel (back and edges)."
+realtime = { base_color = [0.0, 0.15, 0.05], metallic = 0.0, roughness = 0.3, base_color_texture = "", normal_texture = "micro", normal_scale = 0.1, orm_texture = "" }
+
+[[material]]
+slot = "retroreflective_sheeting"
+rf_class = "conductor"
+base_color = [0.0, 0.42, 0.25]
+metallic = 0.0
+roughness = 0.3
+placeholder = true
+note = "Sign face: a thin polymer sheeting film on the aluminium panel; the substrate dominates, so conductor."
+realtime = { base_color = [0.0, 0.15, 0.05], metallic = 0.0, roughness = 0.3, base_color_texture = "", normal_texture = "micro", normal_scale = 0.1, orm_texture = "" }
+
+[[material]]
+slot = "aluminum_panel"
+rf_class = "conductor"
+base_color = [0.85, 0.86, 0.86]
+metallic = 1.0
+roughness = 0.35
+placeholder = true
+note = "Bare panel back and edges, extruded stiffeners."
+realtime = { base_color = [0.8, 0.81, 0.82], metallic = 1.0, roughness = 0.38, base_color_texture = "", normal_texture = "brushed", normal_scale = 0.3, orm_texture = "brushed_orm" }
 
 [[material]]
 slot = "billboard_flex_face"
@@ -33,6 +66,7 @@ base_color = [0.85, 0.85, 0.8]
 metallic = 0.0
 roughness = 0.6
 placeholder = true
+realtime = { base_color = [0.7, 0.7, 0.66], metallic = 0.0, roughness = 0.65, base_color_texture = "", normal_texture = "weave", normal_scale = 0.4, orm_texture = "" }
 
 [[material]]
 slot = "dms_front"
@@ -41,6 +75,7 @@ base_color = [0.08, 0.08, 0.08]
 metallic = 0.3
 roughness = 0.3
 placeholder = true
+realtime = { base_color = [1.0, 1.0, 1.0], metallic = 0.0, roughness = 0.35, base_color_texture = "led", normal_texture = "", normal_scale = 1.0, orm_texture = "" }
 
 [[material]]
 slot = "concrete"
@@ -49,6 +84,7 @@ base_color = [0.7, 0.69, 0.66]
 metallic = 0.0
 roughness = 0.9
 placeholder = true
+realtime = { base_color = [0.45, 0.44, 0.41], metallic = 0.0, roughness = 0.9, base_color_texture = "concrete", normal_texture = "concrete_n", normal_scale = 0.8, orm_texture = "concrete_orm" }
 
 [[material]]
 slot = "equipment_housing"
@@ -57,6 +93,8 @@ base_color = [0.8, 0.8, 0.78]
 metallic = 0.7
 roughness = 0.4
 placeholder = true
+note = "Real-time: powder-coated aluminium cabinet, metallic 0 in PBR."
+realtime = { base_color = [0.52, 0.53, 0.52], metallic = 0.0, roughness = 0.5, base_color_texture = "mottle", normal_texture = "micro", normal_scale = 0.25, orm_texture = "paint_orm" }
 
 [[material]]
 slot = "unknown_rigid"
@@ -65,4 +103,125 @@ base_color = [0.85, 0.45, 0.15]
 metallic = 0.3
 roughness = 0.6
 placeholder = true
-note = "Waterfall detail: material unknown; composite until evidence says otherwise."
+note = "Waterfall detail: material unknown; composite until evidence says otherwise. Real-time: weathered neutral grey, no normal map (no tangents on the largest meshes)."
+realtime = { base_color = [0.2, 0.2, 0.19], metallic = 0.0, roughness = 0.65, base_color_texture = "mottle", normal_texture = "", normal_scale = 1.0, orm_texture = "paint_orm" }
+
+# Real-time surfaces (FR-AS-5): a mesh whose part and material match a rule is
+# split into its front faces (the broad faces looking away from the structure's
+# u axis) and the rest. "=" keeps the mesh's own slot. First match wins;
+# material "*" matches any.
+
+[[surface]]
+part = "panel"
+material = "aluminum_sign_face"
+front = "retroreflective_sheeting"
+body = "aluminum_panel"
+
+[[surface]]
+part = "panel"
+material = "billboard_flex_face"
+front = "="
+body = "painted_steel"
+
+[[surface]]
+part = "panel"
+material = "dms_front"
+front = "="
+body = "equipment_housing"
+
+[[surface]]
+part = "face"
+material = "aluminum_sign_face"
+front = "retroreflective_sheeting"
+body = "aluminum_panel"
+
+[[surface]]
+part = "face"
+material = "*"
+front = "="
+body = "painted_steel"
+
+[[surface]]
+part = "enclosure"
+material = "*"
+front = "dms_front"
+body = "equipment_housing"
+
+# Default slot per mesh part, for templates that do not choose one
+# (signer.assets.materials.default_slot). Covers the D-031 family parts.
+
+[[part]]
+part = "support_leg"
+slot = "galvanized_steel"
+
+[[part]]
+part = "node"
+slot = "galvanized_steel"
+
+[[part]]
+part = "chord"
+slot = "galvanized_steel"
+
+[[part]]
+part = "web"
+slot = "galvanized_steel"
+
+[[part]]
+part = "strut"
+slot = "galvanized_steel"
+
+[[part]]
+part = "tube"
+slot = "galvanized_steel"
+
+[[part]]
+part = "catwalk"
+slot = "galvanized_steel"
+
+[[part]]
+part = "panel"
+slot = "aluminum_sign_face"
+
+[[part]]
+part = "attachment"
+slot = "equipment_housing"
+
+[[part]]
+part = "footing"
+slot = "concrete"
+
+[[part]]
+part = "waterfall"
+slot = "unknown_rigid"
+
+[[part]]
+part = "envelope"
+slot = "galvanized_steel"
+
+[[part]]
+part = "pole"
+slot = "galvanized_steel"
+
+[[part]]
+part = "arm"
+slot = "galvanized_steel"
+
+[[part]]
+part = "face"
+slot = "billboard_flex_face"
+
+[[part]]
+part = "frame"
+slot = "painted_steel"
+
+[[part]]
+part = "enclosure"
+slot = "equipment_housing"
+
+[[part]]
+part = "head"
+slot = "equipment_housing"
+
+[[part]]
+part = "light"
+slot = "equipment_housing"
