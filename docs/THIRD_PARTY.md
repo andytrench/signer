@@ -27,6 +27,7 @@ Update this file before adding a dependency.
 | PDAL CLI | BSD-3 | EPT crop in `scripts/fetch_fixtures.py` |
 | val3dity 2.x (TU Delft 3D geoinformation) | GPL-3.0 | AC-H1 independent ISO 19107 solid check (D-004). External command only, never imported or vendored. Built outside the repo by `scripts/install_val3dity.sh` into `$HOME/.local/share/val3dity`; located via `VAL3DITY`, `PATH` or that directory. |
 | gltf-validator (Khronos) | Apache-2.0 | Checks `meshes_realtime.glb` during development. External Node tool, never imported or vendored. |
+| meshoptimizer (npm, zeux) | MIT | Optional `meshes_realtime_web.glb`: lossless `EXT_meshopt_compression` of the real-time GLB by `tools/meshopt/encode.mjs` (D-034). External Node step, installed into `tools/meshopt/node_modules` by `npm ci --prefix tools/meshopt`, never vendored; skipped when Node or the package is missing. |
 
 ## Data
 

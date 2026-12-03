@@ -18,6 +18,7 @@ from signer.export.cityjson import cityjson_bytes
 from signer.export.glb import glb_bytes
 from signer.export.realtime import realtime_glb_bytes
 from signer.export.report import build_report, report_json_bytes, report_markdown, write_figures
+from signer.export.web import WEB_NAME, write_web_glb
 from signer.model.mesh import Mesh
 from signer.model.points import PointSet
 from signer.model.schema import SignerModel
@@ -55,7 +56,8 @@ def write_unit(model: SignerModel, meshes: Iterable[Mesh], gates: GateReport, ou
                report_extra: dict | None = None, realtime: Iterable[Mesh] | None = None) -> Path:
     """Write the unit's export folder and return it. `realtime` is the real-time profile's level 0
     meshes (D-031), written with its coarser levels, instances and collision boxes as
-    meshes_realtime.glb for game engines and viewers (signer.export.realtime)."""
+    meshes_realtime.glb for game engines and viewers (signer.export.realtime), plus
+    meshes_realtime_web.glb when the optional meshopt encoder is installed (signer.export.web)."""
     meshes = sorted(meshes, key=lambda m: m.id)
     lods = {int(k): sorted(v, key=lambda m: m.id) for k, v in lods.items()} if lods else None
     site = model.unit.site_id
@@ -74,6 +76,7 @@ def write_unit(model: SignerModel, meshes: Iterable[Mesh], gates: GateReport, ou
         (tmp / "meshes_provenance.glb").write_bytes(glb_bytes(meshes, model.frame, provenance=True, lods=lods))
         if realtime is not None:
             (tmp / "meshes_realtime.glb").write_bytes(realtime_glb_bytes(model, sorted(realtime, key=lambda m: m.id)))
+            write_web_glb(tmp / "meshes_realtime.glb", tmp / WEB_NAME)
         (tmp / "model.json").write_bytes(dumps(model))
         (tmp / CITYJSON_NAME).write_bytes(cityjson_bytes(model, meshes))
         figures = write_figures(model, meshes, tmp / "figures", points)

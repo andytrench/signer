@@ -120,3 +120,20 @@ the Python package) reports no errors or warnings. Its infos are
 `UNSUPPORTED_EXTENSION` for `EXT_mesh_gpu_instancing` and `UNUSED_OBJECT`
 for TEXCOORD_1 (lightmap UVs no material reads), the instance accessors and
 the `MSFT_lod` nodes, which it does not follow.
+
+## Web copy: meshes_realtime_web.glb (D-034)
+
+When the optional encoder is installed (`npm ci --prefix tools/meshopt`,
+Node plus the MIT `meshoptimizer` package), every unit also writes
+`meshes_realtime_web.glb`: the same file with its vertex views compressed in
+`ATTRIBUTES` mode and each index accessor in `TRIANGLES` mode under
+`EXT_meshopt_compression` (required). Compression is lossless; the encoder
+decodes every stream and checks it before writing (the index codec may start
+a triangle at another corner, keeping its winding). Nodes, scenes, extras,
+materials and the frame are unchanged. three.js reads it with
+`GLTFLoader.setMeshoptDecoder`; Blender, Godot and Unreal need
+`meshes_realtime.glb`. `SIGNER_MESHOPT=0` turns it off.
+
+On the Boston and Framingham units it is 50–64% of `meshes_realtime.glb` on
+disk and 54–82% after gzip. The remaining bytes are mostly node extras
+(FR-EX-7) in the JSON chunk and the embedded textures.
