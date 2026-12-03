@@ -15,10 +15,18 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from signer.model.schema import Placement, Span, Structure, Support, WaterfallObject
+from signer.model.schema import FACE_FAMILIES, POLE_FAMILIES, Placement, Span, Structure, Support, WaterfallObject
 
 TUBE_SIDES = 16
 NODE_MARGIN = 0.02  # clearance between a diagonal's footprint and a chord or vertical on a node face
+# attachment kind -> (mesh part, material slot); other kinds are generic attachments
+ATTACHMENT_PARTS = {
+    "catwalk": ("catwalk", "galvanized_steel"),
+    "dms": ("enclosure", "equipment_housing"),  # OH-DMS enclosure on its carrying structure (D-031)
+    "head": ("head", "equipment_housing"),  # signal or camera head under a mast arm
+    "light": ("light", "equipment_housing"),
+    "frame": ("frame", "galvanized_steel"),  # billboard head frame
+}
 
 
 @dataclass
@@ -251,6 +259,41 @@ def _tube_prisms(st: Structure, sp: Span) -> list[Prism]:
     return out
 
 
+def _round_profile(r: float) -> np.ndarray:
+    ang = (np.arange(TUBE_SIDES) + 0.5) * 2 * math.pi / TUBE_SIDES
+    rr = r / math.cos(math.pi / TUBE_SIDES)  # circumscribed: the polygon holds the true circle
+    return np.column_stack([rr * np.cos(ang), rr * np.sin(ang)])
+
+
+def _arm_prisms(st: Structure, sp: Span) -> list[Prism]:
+    """A cantilever, butterfly or mast arm (FR-SG-1, FR-SG-2): one round tube of diameter `depth`
+    with its top at top_z, a node block of side `node` on each upright under the arm, and the
+    tube cut flush to the node faces. Arms reach from u_start to u_end; an end at an upright
+    stops on its node."""
+    pl = st.placement
+    _, U, V, Z = frame_axes(pl)
+    r, s = sp.depth / 2, sp.node
+    if s + 1e-9 < sp.depth + 2 * NODE_MARGIN:
+        raise ValueError(f"{sp.id}: node {s} narrower than the arm {sp.depth}")
+    zc = sp.top_z - r
+    nodes = sorted(su.u for su in st.supports if sp.u_start - 1e-9 <= su.u <= sp.u_end + 1e-9)
+    out: list[Prism] = []
+    for k, u in enumerate(nodes):
+        out.append(_local_box(st, sp.id, "node", "S3", "galvanized_steel", k, u - s / 2, u + s / 2, -s / 2, s / 2,
+                              zc - s / 2, zc + s / 2))
+    cuts = [sp.u_start] + [b for u in nodes for b in (u - s / 2, u + s / 2)] + [sp.u_end]
+    prof = _round_profile(r)
+    k = len(nodes)
+    for a, b in zip(cuts[::2], cuts[1::2]):
+        a, b = max(a, sp.u_start), min(b, sp.u_end)
+        if b - a < 0.05:
+            continue
+        pa, pb = local_point(pl, a, 0.0, zc), local_point(pl, b, 0.0, zc)
+        out.append(Prism(sp.id, st.id, "arm", "S3", "galvanized_steel", k, pa, V, Z, U, prof, (pa, -U), (pb, U)))
+        k += 1
+    return out
+
+
 def span_bottom(sp: Span) -> float:
     """Lowest point of the span's end nodes: where supports stop."""
     if sp.kind == "truss":
@@ -264,9 +307,18 @@ def front_face(sp: Span) -> float:
 
 
 def _support_prisms(st: Structure, su: Support) -> list[Prism]:
+    """Square legs (sign bridges, ground-sign posts) or round poles (FR-SG-1) in POLE_FAMILIES."""
     out = []
     h = su.size / 2
     vs = [0.0] if su.legs == 1 else [-su.leg_spacing / 2, su.leg_spacing / 2]
+    if st.family in POLE_FAMILIES:
+        _, U, V, Z = frame_axes(st.placement)
+        prof = _round_profile(h)
+        for k, v in enumerate(vs):
+            a = local_point(st.placement, su.u, v, su.base_z)
+            b = local_point(st.placement, su.u, v, su.top_z)
+            out.append(Prism(su.id, st.id, "pole", "S2", "galvanized_steel", k, a, U, V, Z, prof, (a, -Z), (b, Z)))
+        return out
     for k, v in enumerate(vs):
         out.append(_local_box(st, su.id, "support_leg", "S2", "galvanized_steel", k, su.u - h, su.u + h, v - h, v + h,
                               su.base_z, su.top_z))
@@ -281,18 +333,20 @@ def structure_prisms(st: Structure) -> list[Prism]:
             out += _truss_prisms(st, sp)
         elif sp.kind == "tube":
             out += _tube_prisms(st, sp)
+        elif sp.kind == "arm":
+            out += _arm_prisms(st, sp)
         else:
             raise ValueError(f"unknown span kind {sp.kind}")
     for su in st.supports:
         out += _support_prisms(st, su)
+    panel_part = "face" if st.family in FACE_FAMILIES else "panel"
     for pn in st.panels:
         v0, v1 = sorted((pn.side * pn.v_back, pn.side * (pn.v_back + pn.thickness)))
-        out.append(_local_box(st, pn.id, "panel", "S4", _panel_material(pn.kind), -1,
+        out.append(_local_box(st, pn.id, panel_part, "S4", _panel_material(pn.kind), -1,
                               pn.u_center - pn.width / 2, pn.u_center + pn.width / 2, v0, v1,
                               pn.top_z - pn.height, pn.top_z))
     for at in st.attachments:
-        part = "catwalk" if at.kind == "catwalk" else "attachment"
-        mat = "galvanized_steel" if at.kind == "catwalk" else "equipment_housing"
+        part, mat = ATTACHMENT_PARTS.get(at.kind, ("attachment", "equipment_housing"))
         out.append(_local_box(st, at.id, part, "S5", mat, -1, at.u - at.du / 2, at.u + at.du / 2,
                               at.v - at.dv / 2, at.v + at.dv / 2, at.z - at.dz / 2, at.z + at.dz / 2))
     for ft in st.footings:
@@ -325,6 +379,11 @@ def consistent_supports(st: Structure) -> None:
     if not st.spans:
         return
     sp = st.spans[0]
+    if sp.kind == "arm":  # an upright stays where it stands and stops under its arm node
+        for su in st.supports:
+            su.top_z = span_bottom(sp)
+            su.size = min(su.size, sp.node - 2 * NODE_MARGIN)
+        return
     for su in st.supports:
         end = sp.u_start if abs(su.u - sp.u_start) <= abs(su.u - sp.u_end) else sp.u_end
         su.u = end

@@ -5,8 +5,10 @@ Contract:
     run(points, evidence, roads, hints, book, unit) -> tuple[list[Structure], list[Hint]]
         One Structure per static cluster group. OH-TRUSS and OH-TUBE are fitted
         from their templates, OH-TOLL from the truss template (D-018), unless the fitted template
-        fails `fit.checks` (then UNK-OH); every other family and UNK-OH / UNK-RS come back
-        with placement, family, confidence and cluster_ids but no template parts,
+        fails `fit.checks` (then UNK-OH); a DMS box on a sign bridge is its `dms` attachment
+        (OH-DMS, D-031). A candidate that is no sign bridge is tried against POLE-ARM, OH-CANT,
+        OH-BFLY, GM-LARGE and BB (`fit.families`, D-031). What fits no template is UNK-OH /
+        UNK-RS with placement, family, confidence and cluster_ids but no template parts,
         for the waterfall step. Hints come back with structure_id or a reason.
 
 Every static evidence cluster belongs to exactly one returned structure. Only
@@ -27,8 +29,9 @@ def run(points, evidence, roads, hints, book, unit):
     from signer.complete import complete
     from signer.conflate import group, resolve_hints
     from signer.fit.checks import reject_reasons
+    from signer.fit.families import enclosures, fit_family
     from signer.fit.template import fit_bridge
-    from signer.model.schema import TEMPLATE_OF
+    from signer.model.schema import TEMPLATE_OF, UNKNOWN
     from signer.model.serialize import stable_id
     from signer.rules.book import era_of
 
@@ -39,6 +42,10 @@ def run(points, evidence, roads, hints, book, unit):
         asm = classify(points, cand, evidence, roads, book)
         if asm.family in TEMPLATE_OF:
             st = fit_bridge(points, cand, asm, evidence, roads, book, era, sid)
+            if asm.family != "OH-TOLL":
+                idx = cand.index
+                enclosures(st, points.x[idx], points.y[idx], points.z[idx], book,
+                           {"family": TEMPLATE_OF[asm.family], "era": era})
             own = np.zeros(len(points), dtype=bool)
             own[cand.index] = True
             complete(st, points, evidence, book, own)
@@ -46,10 +53,16 @@ def run(points, evidence, roads, hints, book, unit):
             if reasons:
                 asm = Assessment("UNK-OH", 0.4, asm.family, True, True, asm.section, None,
                                  asm.flags + [f"FR-CL-1:rejected:{r}" for r in reasons] + ["FR-CL-3:unknown"])
-                st = unknown_structure(points, cand, asm, book, era, sid)
+                st = None
             else:
                 residual_provenance(st, points, cand.index, book)
         else:
+            st = None
+        if st is None and asm.family in UNKNOWN:  # D-031: the arm and face families
+            st, asm = fit_family(points, cand, asm, evidence, roads, book, era, sid)
+            if st is not None:
+                residual_provenance(st, points, cand.index, book)
+        if st is None:
             st = unknown_structure(points, cand, asm, book, era, sid)
         if era != "*":
             st.flags = sorted(set(st.flags + ["FR-OC-3:era_from_lidar"]))

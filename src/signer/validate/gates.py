@@ -45,7 +45,8 @@ BELOW_FLOOR = "FR-SG-8:below_floor"
 # AC-H8: returns and static clusters left out by stage 8 with a logged reason
 LOGGED_POINT = ("FR-WF-2:sparse_point", "FR-WF-7:part_band", "FR-WF-3:trimmed")
 LOGGED_CLUSTER = ("FR-PL-2:seam", "FR-PL-2:neighbour", "FR-WF-2:no_cells")
-SUPPORT_PARTS = ("support_leg", "footing")
+LEG_PARTS = ("support_leg", "pole")  # supports standing on footings (POLE-ARM, OH-CANT, OH-BFLY and BB poles, D-031)
+SUPPORT_PARTS = (*LEG_PARTS, "footing")
 OVERHEAD = ("OH-TRUSS", "OH-TUBE", "OH-CANT", "OH-BFLY", "OH-BRDG", "OH-TOLL", "OH-DMS", "TP-CANOPY", "BB", "UNK-OH")
 
 TARGETS = {
@@ -274,7 +275,7 @@ def gate_h3(parts: list[Part], ctx, roads=None) -> GateResult:
     worst = 0.0
     for p in parts:
         x, y = p.footprint_samples()
-        if p.kind in ("support_leg", "footing"):
+        if p.kind in SUPPORT_PARTS:
             if _carriageway(x, y, roads).any():
                 checked += 1
                 viol.append(f"AC-H3:support_in_carriageway:{p.id}")
@@ -372,7 +373,7 @@ def gate_h4(model: SignerModel, by_st, surface: FastGrid | None) -> GateResult:
                     small = int(np.argmin(sizes))
                     first = min(tmpl[k].id for k in np.flatnonzero(lab == small))
                     viol.append(f"AC-H4:disconnected:{st.id}:{len(groups)} groups, e.g. {first}")
-                legs = [p for p in tmpl if p.kind == "support_leg"]
+                legs = [p for p in tmpl if p.kind in LEG_PARTS]
                 foots = [p for p in tmpl if p.kind == "footing"]
                 if not legs:
                     viol.append(f"AC-H4:no_support:{st.id}")
