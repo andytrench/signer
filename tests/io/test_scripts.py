@@ -362,3 +362,30 @@ def test_gallery_reads_the_milestone_table(tmp_path):
     assert gl_.milestones(md) == [{"milestone": "1. One", "scope": "a", "status": "Done 2026-12-01"},
                                   {"milestone": "2. Two", "scope": "b", "status": "Not started"}]
     assert gl_.milestones(tmp_path / "missing.md") == []
+
+
+# -------------------------------------------------------------------- run_units
+
+ru_ = _load("run_units")
+
+
+def test_d_027_runner_reads_available_memory_from_vm_stat():
+    text = ("Mach Virtual Memory Statistics: (page size of 16384 bytes)\nPages free:  10.\n"
+            "Pages active:  99.\nPages inactive:  20.\nPages speculative:  5.\nPages purgeable:  1.\n")
+    assert ru_.parse_vm_stat(text) == 36 * 16384
+
+
+def test_d_027_runner_sums_the_whole_process_tree():
+    table = [(1, 0, 100), (10, 1, 1), (11, 10, 2), (12, 11, 4), (20, 1, 8)]
+    assert ru_.tree_rss(10, table) == 7 * 1024
+
+
+def test_d_027_runner_admits_within_memory_and_always_runs_one():
+    gb = ru_.GB
+    assert ru_.admit(4 * gb, 16 * gb, 8 * gb, 0, 0, 4)
+    assert not ru_.admit(30 * gb, 16 * gb, 8 * gb, 7 * gb, 1, 4)
+    assert ru_.admit(40 * gb, 16 * gb, 8 * gb, 7 * gb, 1, 4)
+    assert not ru_.admit(400 * gb, 16 * gb, 8 * gb, 0, 4, 4)
+    assert ru_.expected_peak("a", {"a": 2 * gb}, 8 * gb, 1.5) == 3 * gb
+    assert ru_.expected_peak("b", {"a": 2 * gb, "c": 4 * gb}, 8 * gb, 1.0) == 4 * gb
+    assert ru_.expected_peak("b", {}, 8 * gb, 1.0) == 8 * gb
