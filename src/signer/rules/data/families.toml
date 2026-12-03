@@ -1,0 +1,564 @@
+family = "families"
+# Rules for the section 1 families templated after milestone 2 (D-031): POLE-ARM, OH-CANT,
+# OH-BFLY, GM-LARGE, BB and DMS enclosures. Every value is a placeholder (FR-RL-2).
+
+[[rule]]
+id = "upright.cell"
+typical = 0.5
+low = 0.25
+high = 1.0
+unit = "m"
+origin = "placeholder: engineering judgement, unverified (lane families)"
+placeholder = true
+note = "plan cell of the column search (FR-FT-1)"
+
+[[rule]]
+id = "upright.min_height"
+typical = 2.5
+low = 1.5
+high = 5.0
+unit = "m"
+origin = "placeholder: engineering judgement, unverified (lane families)"
+placeholder = true
+note = "a column's returns span at least this height"
+
+[[rule]]
+id = "upright.base_max"
+typical = 3.0
+low = 1.0
+high = 5.0
+unit = "m"
+origin = "placeholder: engineering judgement, unverified (lane families)"
+placeholder = true
+note = "a column reaches down to at least this height above the surface"
+
+[[rule]]
+id = "upright.max_width"
+typical = 1.5
+low = 0.75
+high = 2.5
+unit = "m"
+origin = "placeholder: engineering judgement, unverified (lane families)"
+placeholder = true
+note = "a column is at most this wide in plan; wider is a face or a wall"
+
+[[rule]]
+id = "upright.row_share"
+typical = 25.0
+low = 10.0
+high = 60.0
+unit = "pct"
+origin = "placeholder: engineering judgement, unverified (lane families)"
+placeholder = true
+note = "share of 0.5 m rows of a column holding returns"
+
+[[rule]]
+id = "arm.has_min"
+typical = 4.0
+low = 3.0
+high = 6.0
+unit = "m"
+origin = "placeholder: engineering judgement, unverified (lane families)"
+placeholder = true
+note = "arm returns lie at least this high above the surface"
+
+[[rule]]
+id = "arm.lateral"
+typical = 0.6
+low = 0.3
+high = 1.0
+unit = "m"
+origin = "placeholder: engineering judgement, unverified (lane families)"
+placeholder = true
+note = "arm returns lie within this of the arm axis in plan"
+
+[[rule]]
+id = "arm.gap"
+typical = 3.5
+low = 1.0
+high = 5.0
+unit = "m"
+origin = "placeholder: engineering judgement, unverified (lane families)"
+placeholder = true
+note = "largest gap between arm returns along the arm"
+
+[[rule]]
+id = "arm.start_max"
+typical = 1.5
+low = 0.75
+high = 3.0
+unit = "m"
+origin = "placeholder: engineering judgement, unverified (lane families)"
+placeholder = true
+note = "the arm's returns start within this of the pole axis"
+
+[[rule]]
+id = "arm.coverage"
+typical = 40.0
+low = 20.0
+high = 100.0
+unit = "pct"
+origin = "placeholder: engineering judgement, unverified (lane families)"
+placeholder = true
+note = "share of 0.5 m bins along the arm holding returns"
+
+[[rule]]
+id = "arm.band"
+typical = 0.5
+low = 0.2
+high = 1.0
+unit = "m"
+origin = "placeholder: engineering judgement, unverified (lane families)"
+placeholder = true
+note = "arm returns lie within this below the arm top"
+
+[[rule]]
+id = "arm.rise_max"
+typical = 0.8
+low = 0.3
+high = 1.5
+unit = "m"
+origin = "placeholder: engineering judgement, unverified (lane families)"
+placeholder = true
+note = "a level arm rises at most this over its length"
+
+[[rule]]
+id = "arm.length"
+typical = 9.0
+low = 4.5
+high = 20.0
+unit = "m"
+origin = "placeholder: spec section 8 indicative scale, unverified (lane families)"
+placeholder = true
+note = "cantilever, butterfly and mast arm length (signal poles, arms)"
+
+[[rule]]
+id = "arm.length"
+family = "OH-CANT"
+typical = 10.0
+low = 5.0
+high = 15.0
+unit = "m"
+origin = "placeholder: spec section 8 indicative scale, unverified (lane families)"
+placeholder = true
+note = "cantilever arms about 6 to 15 m"
+
+[[rule]]
+id = "arm.length"
+family = "OH-BFLY"
+typical = 8.0
+low = 4.0
+high = 15.0
+unit = "m"
+origin = "placeholder: spec section 8 indicative scale, unverified (lane families)"
+placeholder = true
+note = "butterfly arm, each side"
+
+[[rule]]
+id = "arm.height"
+typical = 6.5
+low = 4.5
+high = 11.0
+unit = "m"
+origin = "placeholder: engineering judgement, unverified (lane families)"
+placeholder = true
+note = "arm top above the surface at the pole"
+
+[[rule]]
+id = "arm.height"
+family = "OH-CANT"
+typical = 8.0
+low = 5.5
+high = 11.0
+unit = "m"
+origin = "placeholder: engineering judgement, unverified (lane families)"
+placeholder = true
+note = "arm top above the surface at the pole"
+
+[[rule]]
+id = "arm.height"
+family = "OH-BFLY"
+typical = 8.0
+low = 5.5
+high = 11.0
+unit = "m"
+origin = "placeholder: engineering judgement, unverified (lane families)"
+placeholder = true
+note = "arm top above the surface at the pole"
+
+[[rule]]
+id = "arm.bare_min"
+typical = 6.0
+low = 4.5
+high = 10.0
+unit = "m"
+origin = "placeholder: engineering judgement, unverified (lane families)"
+placeholder = true
+note = "a mast arm with no head seen and no signal hint is a POLE-ARM only from this length (light arms are shorter)"
+
+[[rule]]
+id = "arm.diameter"
+typical = 0.25
+low = 0.15
+high = 0.6
+unit = "m"
+origin = "placeholder: engineering judgement, unverified (lane families)"
+placeholder = true
+note = "mast arm tube diameter"
+
+[[rule]]
+id = "arm.diameter"
+family = "OH-CANT"
+typical = 0.4
+low = 0.2
+high = 0.8
+unit = "m"
+origin = "placeholder: engineering judgement, unverified (lane families)"
+placeholder = true
+note = "cantilever arm tube diameter"
+
+[[rule]]
+id = "arm.diameter"
+family = "OH-BFLY"
+typical = 0.4
+low = 0.2
+high = 0.8
+unit = "m"
+origin = "placeholder: engineering judgement, unverified (lane families)"
+placeholder = true
+note = "butterfly arm tube diameter"
+
+[[rule]]
+id = "arm.node_margin"
+typical = 0.05
+low = 0.02
+high = 0.2
+unit = "m"
+origin = "placeholder: engineering judgement, unverified (lane families)"
+placeholder = true
+note = "arm-to-pole node block beyond the wider member, each side (FR-SG-2)"
+
+[[rule]]
+id = "pole.diameter"
+typical = 0.35
+low = 0.2
+high = 0.6
+unit = "m"
+origin = "placeholder: spec section 8 indicative scale, unverified (lane families)"
+placeholder = true
+note = "signal and camera pole"
+
+[[rule]]
+id = "pole.diameter"
+family = "OH-CANT"
+typical = 0.5
+low = 0.3
+high = 0.9
+unit = "m"
+origin = "placeholder: engineering judgement, unverified (lane families)"
+placeholder = true
+note = "cantilever upright"
+
+[[rule]]
+id = "pole.diameter"
+family = "OH-BFLY"
+typical = 0.6
+low = 0.3
+high = 1.0
+unit = "m"
+origin = "placeholder: engineering judgement, unverified (lane families)"
+placeholder = true
+note = "butterfly centre upright"
+
+[[rule]]
+id = "pole.diameter"
+family = "BB"
+typical = 1.0
+low = 0.5
+high = 1.8
+unit = "m"
+origin = "placeholder: spec section 8 indicative scale, unverified (lane families)"
+placeholder = true
+note = "billboard monopole"
+
+[[rule]]
+id = "pole.height"
+typical = 8.0
+low = 6.0
+high = 15.0
+unit = "m"
+origin = "placeholder: spec section 8 indicative scale, unverified (lane families)"
+placeholder = true
+note = "signal and camera poles about 6 to 15 m"
+
+[[rule]]
+id = "head.height"
+typical = 1.1
+low = 0.6
+high = 1.5
+unit = "m"
+origin = "placeholder: engineering judgement, unverified (lane families)"
+placeholder = true
+note = "signal or camera head below the arm"
+
+[[rule]]
+id = "head.width"
+typical = 0.35
+low = 0.25
+high = 0.6
+unit = "m"
+origin = "placeholder: engineering judgement, unverified (lane families)"
+placeholder = true
+note = "signal or camera head, along and across the arm"
+
+[[rule]]
+id = "head.drop_max"
+typical = 1.6
+low = 0.8
+high = 2.5
+unit = "m"
+origin = "placeholder: engineering judgement, unverified (lane families)"
+placeholder = true
+note = "head returns lie at most this below the arm bottom"
+
+[[rule]]
+id = "head.min_points"
+typical = 3
+low = 2
+high = 10
+unit = "count"
+origin = "placeholder: engineering judgement, unverified (lane families)"
+placeholder = true
+note = "returns a head needs"
+
+[[rule]]
+id = "head.gap"
+typical = 0.6
+low = 0.3
+high = 1.2
+unit = "m"
+origin = "placeholder: engineering judgement, unverified (lane families)"
+placeholder = true
+note = "a gap this long along the arm separates two heads"
+
+[[rule]]
+id = "cant.panel_reach"
+typical = 1.5
+low = 0.75
+high = 3.0
+unit = "m"
+origin = "placeholder: engineering judgement, unverified (lane families)"
+placeholder = true
+note = "sign panel returns lie within this of the arm axis in plan"
+
+[[rule]]
+id = "cant.panel_min_height"
+typical = 1.2
+low = 0.8
+high = 2.0
+unit = "m"
+origin = "placeholder: engineering judgement, unverified (lane families)"
+placeholder = true
+note = "returns this tall over cant.panel_min_width are a sign panel, not a head"
+
+[[rule]]
+id = "cant.panel_min_width"
+typical = 1.5
+low = 1.0
+high = 3.0
+unit = "m"
+origin = "placeholder: engineering judgement, unverified (lane families)"
+placeholder = true
+note = "narrowest sign panel on an arm"
+
+[[rule]]
+id = "family.explained_min"
+typical = 50.0
+low = 30.0
+high = 90.0
+unit = "pct"
+origin = "placeholder: engineering judgement, unverified (lane families)"
+placeholder = true
+note = "share of a candidate's returns a template must explain (fit.near)"
+
+[[rule]]
+id = "gm.top"
+typical = 4.5
+low = 2.0
+high = 9.0
+unit = "m"
+origin = "placeholder: engineering judgement, unverified (lane families)"
+placeholder = true
+note = "large ground sign top above the surface"
+
+[[rule]]
+id = "gm.bottom"
+typical = 2.0
+low = 0.6
+high = 4.5
+unit = "m"
+origin = "placeholder: spec section 8 indicative scale, unverified (lane families)"
+placeholder = true
+note = "ground sign panel bottom above the surface (mounting height)"
+
+[[rule]]
+id = "gm.width"
+typical = 4.0
+low = 2.0
+high = 12.0
+unit = "m"
+origin = "placeholder: spec section 8 indicative scale, unverified (lane families)"
+placeholder = true
+note = "large ground sign panel width"
+
+[[rule]]
+id = "gm.panel_height"
+typical = 2.4
+low = 1.0
+high = 4.5
+unit = "m"
+origin = "placeholder: spec section 8 indicative scale, unverified (lane families)"
+placeholder = true
+note = "large ground sign panel height"
+
+[[rule]]
+id = "gm.post"
+typical = 0.2
+low = 0.1
+high = 0.4
+unit = "m"
+origin = "placeholder: spec section 8 indicative scale, unverified (lane families)"
+placeholder = true
+note = "ground sign post section"
+
+[[rule]]
+id = "gm.post_spacing"
+typical = 3.0
+low = 1.5
+high = 5.0
+unit = "m"
+origin = "placeholder: spec section 8 indicative scale, unverified (lane families)"
+placeholder = true
+note = "post count by width: one post per this much panel, at least two"
+
+[[rule]]
+id = "gm.face_thickness_max"
+typical = 0.6
+low = 0.3
+high = 1.2
+unit = "m"
+origin = "placeholder: engineering judgement, unverified (lane families)"
+placeholder = true
+note = "a sign face's returns lie within this across its plane"
+
+[[rule]]
+id = "gm.face_height_min"
+typical = 1.0
+low = 0.5
+high = 2.0
+unit = "m"
+origin = "placeholder: engineering judgement, unverified (lane families)"
+placeholder = true
+note = "a face shows returns over at least this height"
+
+[[rule]]
+id = "bb.top"
+typical = 14.0
+low = 9.0
+high = 26.0
+unit = "m"
+origin = "placeholder: spec section 8 indicative scale, unverified (lane families)"
+placeholder = true
+note = "billboard top above the surface (10 to 25 m)"
+
+[[rule]]
+id = "bb.width"
+typical = 12.0
+low = 3.0
+high = 16.0
+unit = "m"
+origin = "placeholder: spec section 8 indicative scale, unverified (lane families)"
+placeholder = true
+note = "billboard face width"
+
+[[rule]]
+id = "bb.face_height"
+typical = 3.5
+low = 2.0
+high = 6.0
+unit = "m"
+origin = "placeholder: spec section 8 indicative scale, unverified (lane families)"
+placeholder = true
+note = "billboard face height"
+
+[[rule]]
+id = "bb.frame_depth"
+typical = 1.2
+low = 0.5
+high = 2.5
+unit = "m"
+origin = "placeholder: engineering judgement, unverified (lane families)"
+placeholder = true
+note = "billboard head frame depth behind or between faces"
+
+[[rule]]
+id = "bb.face_gap_min"
+typical = 3.0
+low = 1.5
+high = 6.0
+unit = "m"
+origin = "placeholder: engineering judgement, unverified (lane families)"
+placeholder = true
+note = "free height between the ground and a billboard face bottom"
+
+[[rule]]
+id = "panel.thickness"
+family = "BB"
+typical = 0.2
+low = 0.05
+high = 0.4
+unit = "m"
+origin = "placeholder: engineering judgement, unverified (lane families)"
+placeholder = true
+note = "billboard face plate"
+
+[[rule]]
+id = "catwalk.width"
+family = "BB"
+typical = 0.9
+low = 0.6
+high = 1.2
+unit = "m"
+origin = "placeholder: spec section 8 indicative scale, unverified (lane families)"
+placeholder = true
+note = "billboard catwalk depth"
+
+[[rule]]
+id = "dms.depth"
+typical = 0.9
+low = 0.6
+high = 1.2
+unit = "m"
+origin = "placeholder: spec section 8 indicative scale, unverified (lane families)"
+placeholder = true
+note = "DMS enclosure depth"
+
+[[rule]]
+id = "dms.height"
+typical = 2.4
+low = 1.5
+high = 3.5
+unit = "m"
+origin = "placeholder: engineering judgement, unverified (lane families)"
+placeholder = true
+note = "DMS enclosure height"
+
+[[rule]]
+id = "dms.depth_min"
+typical = 0.6
+low = 0.4
+high = 1.0
+unit = "m"
+origin = "placeholder: engineering judgement, unverified (lane families)"
+placeholder = true
+note = "top returns this deep in front of the span are a box, not a flat panel"

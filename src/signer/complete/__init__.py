@@ -180,7 +180,7 @@ def overlaps(st: Structure, tol: float = 1e-6) -> list[tuple[str, str, float]]:
         for b in prisms[i + 1:]:
             if a.element_id in span_ids and b.element_id in span_ids:
                 continue
-            if a.element_id == b.element_id and a.part == "support_leg":
+            if a.element_id == b.element_id and a.part in ("support_leg", "pole"):
                 continue
             d = P.overlap_depth(a, b)
             if d > tol:

@@ -91,8 +91,9 @@ def test_FR_CL_1_no_false_sign_bridges(fitted):
 
 
 def test_no_other_templated_structures(fitted):
+    """No other sign bridges; the arm and face families (D-031) are checked in test_boston_demo_families."""
     unit, _, _, by_id = fitted
-    templated = {sid for sid, st in by_id.items() if st.spans}
+    templated = {sid for sid, st in by_id.items() if st.spans and st.spans[0].kind in ("truss", "tube")}
     assert templated == {sid for sid, (fam, _, _) in EXPECTED[unit].items() if fam != "UNK-OH"}
 
 

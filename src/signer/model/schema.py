@@ -34,8 +34,16 @@ FAMILIES = (
     "UNK-OH",
     "UNK-RS",
 )
-TEMPLATED = ("OH-TRUSS", "OH-TUBE", "OH-TOLL")  # families with a template in milestones 1 and 2 (D-001, D-018)
-TEMPLATE_OF = {"OH-TRUSS": "OH-TRUSS", "OH-TUBE": "OH-TUBE", "OH-TOLL": "OH-TRUSS"}  # family -> template and rule family
+# families with a template: milestones 1 and 2 (D-001, D-018), then the Boston families (D-031)
+TEMPLATED = ("OH-TRUSS", "OH-TUBE", "OH-TOLL", "POLE-ARM", "OH-CANT", "OH-BFLY", "GM-LARGE", "BB")
+# family -> template and rule family. A DMS enclosure is a part of the overhead family that carries
+# it (D-031), so OH-DMS has no template of its own.
+TEMPLATE_OF = {"OH-TRUSS": "OH-TRUSS", "OH-TUBE": "OH-TUBE", "OH-TOLL": "OH-TRUSS", "POLE-ARM": "POLE-ARM",
+               "OH-CANT": "OH-CANT", "OH-BFLY": "OH-BFLY", "GM-LARGE": "GM-LARGE", "BB": "BB"}
+BRIDGE_TEMPLATES = ("OH-TRUSS", "OH-TUBE")  # spans on two end supports (signer.fit.template)
+ARM_FAMILIES = ("POLE-ARM", "OH-CANT", "OH-BFLY")  # one upright carrying arms (signer.fit.families)
+FACE_FAMILIES = ("GM-LARGE", "BB")  # faces on posts or poles (signer.fit.families)
+POLE_FAMILIES = ("POLE-ARM", "OH-CANT", "OH-BFLY", "BB")  # supports rendered as round poles
 UNKNOWN = ("UNK-OH", "UNK-RS")
 
 EXCLUSION_REASONS = ("vehicle", "transient", "vegetation", "wire", "bridge", "building", "noise", "out_of_scope")
