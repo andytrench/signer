@@ -83,7 +83,7 @@ function hard(u) { return u.hard.map(g => `<span class="${["AC-H2", "AC-H9"].inc
 function links(u) {
   if (!u.path) return "";
   const p = `${area}/${u.path}`;
-  return `<a href="viewer.html?glb=${p}/meshes.glb" target="_blank">3D</a> · <a href="${p}/figures/plan.png" target="_blank">plan</a>` +
+  return `<a href="viewer.html?glb=${p}/${u.glb || "meshes.glb"}" target="_blank">3D</a> · <a href="${p}/figures/plan.png" target="_blank">plan</a>` +
          ` · <a href="${p}/report.md" target="_blank">report</a>`;
 }
 function val(u, k) {
@@ -152,7 +152,7 @@ function loadGallery() {
   fetch(`gallery/status.json?t=${Date.now()}`).then(r => r.json()).then(d => {
     for (const section of ["real", "synthetic"]) {
       document.getElementById("g-" + section).innerHTML = d.cards.filter(c => c.section === section).map(c => {
-        const view = c.path ? `viewer.html?glb=${c.path}/meshes.glb` : null;
+        const view = c.path ? `viewer.html?glb=${c.path}/${c.glb || "meshes.glb"}` : null;
         const img = c.path && c.figure ? `<a href="${view}" target="_blank"><img src="${c.path}/figures/${c.figure}?t=${Date.now()}"></a>`
                                        : `<div class="noimg">${c.path ? "no figure" : "not built yet"}</div>`;
         const links = c.path ? `<a class="btn" href="${view}" target="_blank">Interactive</a>` +

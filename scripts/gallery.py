@@ -47,6 +47,7 @@ def card(entry: dict, section: str, root: Path) -> dict:
         row["families"] = dict(sorted(Counter(s["family"] for s in report.get("structures", [])).items()))
         glb = unit / "meshes.glb"
         row["glb_mb"] = round(glb.stat().st_size / 1e6, 1) if glb.exists() else None
+        row["glb"] = "meshes_realtime.glb" if (unit / "meshes_realtime.glb").exists() else "meshes.glb"
         row["built"] = datetime.datetime.fromtimestamp((unit / "report.json").stat().st_mtime).strftime("%Y-%m-%d %H:%M")
         row["figure"] = "plan.png" if (unit / "figures" / "plan.png").exists() else None
         row["unit_dir"] = unit

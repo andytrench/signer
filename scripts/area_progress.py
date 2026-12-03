@@ -65,6 +65,7 @@ def unit_row(sid: str, site: dict, build: Path, logs: Path | None) -> dict:
         row["families"] = dict(sorted(Counter(s["family"] for s in report.get("structures", [])).items()))
         glb = unit / "meshes.glb"
         row["glb_mb"] = round(glb.stat().st_size / 1e6, 1) if glb.exists() else None
+        row["glb"] = "meshes_realtime.glb" if (unit / "meshes_realtime.glb").exists() else "meshes.glb"
         row["triangles"] = report.get("triangles_total")
         row["path"] = f"out/{state}/{sid}"
         break
