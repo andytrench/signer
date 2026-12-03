@@ -80,7 +80,8 @@ def build_unit(unit_path: Path, out_dir: Path, *, waterfall: bool = True, rerun:
     references = validate.load_references(inputs.site_dir)
     gates = validate.run_gates(out.model, out.meshes, inputs.points, out.evidence, references,
                                waterfall=waterfall, rerun_hashes=hashes)
-    path = export.write_unit(out.model, out.meshes, gates, Path(out_dir), points=inputs.points,
+    realtime = solids.generate(out.model, profile="realtime")
+    path = export.write_unit(out.model, out.meshes, gates, Path(out_dir), points=inputs.points, realtime=realtime,
                              report_extra={"waterfall": waterfall, "waterfall_coverage": out.coverage,
                                            "hashes": hashes})
     return BuildResult("published" if gates.publishable else "held", path, gates, out.model, out.meshes, hashes)

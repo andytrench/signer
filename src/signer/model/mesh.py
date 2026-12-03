@@ -27,6 +27,13 @@ PARTS = {
     "footing",
     "waterfall",
     "envelope",
+    "pole",  # POLE-ARM, OH-CANT and OH-BFLY uprights
+    "arm",  # cantilever, butterfly and mast arms
+    "face",  # billboard and ground-sign faces
+    "frame",  # billboard and ground-sign face frames and stringers
+    "enclosure",  # DMS boxes
+    "head",  # signal, camera and equipment heads
+    "light",  # sign and billboard lights
 }
 
 

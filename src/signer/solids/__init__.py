@@ -9,6 +9,8 @@ Contract:
         FR-SG-8: (extension, bottom, flags) for one cell.
     waterfall_meshes(obj: WaterfallObject, structure: Structure) -> list[Mesh]
         FR-SG-7: the stepped solid(s) of one waterfall object.
+    waterfall_surface(obj: WaterfallObject, structure: Structure) -> list[Mesh]
+        D-031: the real-time profile's surface of one waterfall object (signer.solids.surface).
 """
 
 from __future__ import annotations
@@ -22,6 +24,7 @@ from signer.model.mesh import Mesh
 from signer.model.schema import SignerModel, Structure
 from signer.solids.floor import cell_floor, hang
 from signer.solids.prism import prism_mesh
+from signer.solids.surface import waterfall_surface
 from signer.solids.waterfall import waterfall_meshes
 
 __all__ = ["cell_floor", "envelope_mesh", "generate", "hang", "prism_mesh", "structure_meshes", "waterfall_meshes"]
@@ -29,11 +32,13 @@ __all__ = ["cell_floor", "envelope_mesh", "generate", "hang", "prism_mesh", "str
 PROFILES = ("analytic", "realtime")
 
 
-def structure_meshes(st: Structure) -> list[Mesh]:
-    """Level 0 of one structure: every template prism and every waterfall object, sorted by mesh id."""
+def structure_meshes(st: Structure, profile: str = "analytic") -> list[Mesh]:
+    """Level 0 of one structure: every template prism and every waterfall object, sorted by mesh id.
+    The real-time profile shapes waterfall objects to their returns (D-031)."""
     out = [prism_mesh(pr, st) for pr in P.structure_prisms(st)]
+    shape = waterfall_surface if profile == "realtime" else waterfall_meshes
     for obj in st.waterfall:
-        out += waterfall_meshes(obj, st)
+        out += shape(obj, st)
     return sorted(out, key=lambda m: m.id)
 
 
@@ -70,7 +75,7 @@ def generate(model: SignerModel, *, profile: str = "analytic", lod: int = 0) -> 
         raise ValueError(f"unknown level of detail {lod}")
     out: list[Mesh] = []
     for st in model.structures:
-        meshes = structure_meshes(st)
+        meshes = structure_meshes(st, profile)
         if lod == 3 and meshes:
             meshes = [envelope_mesh(st, meshes)]
         out += meshes

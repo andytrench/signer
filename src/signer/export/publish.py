@@ -51,8 +51,9 @@ def manifest(unit_dir: Path) -> dict:
 
 def write_unit(model: SignerModel, meshes: Iterable[Mesh], gates: GateReport, out_dir, *,
                lods: Mapping[int, Iterable[Mesh]] | None = None, points: PointSet | None = None,
-               report_extra: dict | None = None) -> Path:
-    """Write the unit's export folder and return it."""
+               report_extra: dict | None = None, realtime: Iterable[Mesh] | None = None) -> Path:
+    """Write the unit's export folder and return it. `realtime` is the real-time profile's
+    meshes (D-031), written as meshes_realtime.glb for game engines and viewers."""
     meshes = sorted(meshes, key=lambda m: m.id)
     lods = {int(k): sorted(v, key=lambda m: m.id) for k, v in lods.items()} if lods else None
     site = model.unit.site_id
@@ -69,6 +70,8 @@ def write_unit(model: SignerModel, meshes: Iterable[Mesh], gates: GateReport, ou
         tmp.chmod(0o755)
         (tmp / "meshes.glb").write_bytes(glb_bytes(meshes, model.frame, lods=lods))
         (tmp / "meshes_provenance.glb").write_bytes(glb_bytes(meshes, model.frame, provenance=True, lods=lods))
+        if realtime is not None:
+            (tmp / "meshes_realtime.glb").write_bytes(glb_bytes(sorted(realtime, key=lambda m: m.id), model.frame))
         (tmp / "model.json").write_bytes(dumps(model))
         (tmp / CITYJSON_NAME).write_bytes(cityjson_bytes(model, meshes))
         figures = write_figures(model, meshes, tmp / "figures", points)
