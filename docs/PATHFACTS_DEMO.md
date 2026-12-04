@@ -8,9 +8,11 @@ status.
 ## What you write
 
 Keep the usual export: a round directory with `published/<unit>/` and
-`held/<unit>/`, each with `meshes.glb` and, when held, `HELD.json`. The GLB
-frame matches Roader's: transverse Mercator at the anchor, NAVD88 heights,
-Y-up glTF.
+`held/<unit>/`, each with `meshes.glb` and, when held, `HELD.json`. A unit that
+also has `meshes_realtime_web.glb` (or `meshes_realtime.glb`) is drawn from
+that file; `meshes.glb` still supplies the frame and the extent. The frame
+matches Roader's: transverse Mercator at the anchor, NAVD88 heights, Y-up
+glTF.
 
 Do not import PathFacts. Do not copy files into a PathFacts tree. Do not
 weaken a gate so a unit counts as published.
@@ -35,6 +37,7 @@ Leave this running while units are built:
 That file is gitignored and is already on this machine. It runs PathFacts'
 `scripts/demo/build_path_packs.py signer` as a separate process, against the
 pack directory the viewer was started with (`LIDAR_DEMO_PACKS`). Each time a
-`meshes.glb` changes, only the sign layer of the existing packs is refreshed.
+`meshes.glb`, `meshes_realtime.glb` or `meshes_realtime_web.glb` changes, only
+the sign layer of the existing packs is refreshed.
 The open demo reads the new manifest within about a minute. A reload is not
 required.

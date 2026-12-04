@@ -6,4 +6,5 @@
 - {text: "Lane bostonfloor: no waterfall column below the clearance floor (AC-H3; D-029)", state: done}
 - {text: "Round 2 rebuilt all 117 units: every geometry gate passes, held only on unreviewed references", state: done}
 - {text: "Signer units in the PathFacts Boston path demo, refreshed live", state: done}
+- {text: "Round 3 rebuilt all 117 units as game assets (meshes_realtime.glb and meshes_realtime_web.glb; D-031 to D-035). Geometry gates pass. Held only on unreviewed references. Templates found: 2 POLE-ARM, 1 GM-LARGE, 2 OH-TRUSS, 1 OH-TUBE", state: done}
 - {text: "Andy reviews the reference lists (AC-H2, AC-H9)", state: waiting}
